@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { WebSocket, WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
+import { normalizeMovement } from './public/movement.js';
 import { createRound, emptyInput, HUNTER_COUNT, loadMap, roundView, sanitizeInput, tickRound } from './game.js';
 
 const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -20,6 +21,8 @@ const files = new Map([
   ['/client.js', ['client.js', 'text/javascript; charset=utf-8']],
   ['/controls.js', ['controls.js', 'text/javascript; charset=utf-8']],
   ['/board.js', ['board.js', 'text/javascript; charset=utf-8']],
+  ['/movement.js', ['movement.js', 'text/javascript; charset=utf-8']],
+  ['/diagnostics.js', ['diagnostics.js', 'text/javascript; charset=utf-8']],
   ['/assets/config.js', ['assets/config.js', 'text/javascript; charset=utf-8']],
 ]);
 
@@ -95,12 +98,20 @@ export async function makeServer({ map } = {}) {
     return {
       code: room.code,
       ghostCount: room.ghostCount,
+      movement: room.movement,
       ghosts: room.ghosts.map(slot => Boolean(slot?.socket)),
       host: Boolean(room.host.socket),
       phase: room.round ? (room.round.winner ? 'finished' : 'playing') : 'lobby',
       paused: Boolean(room.round && !ready(room) && !room.round.winner),
     };
   }
+
+  let serverMetrics = { ticks: null, updates: null, maxGap: null, droppedMs: null };
+  let metricsStarted = performance.now();
+  let tickCount = 0;
+  let updateCount = 0;
+  let maxGap = 0;
+  let droppedMs = 0;
 
   const ready = room => Boolean(room.host.socket && room.ghosts.filter(slot => slot?.socket).length === room.ghostCount);
 
@@ -142,7 +153,10 @@ export async function makeServer({ map } = {}) {
       do {
         code = Array.from({ length: 5 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('');
       } while (rooms.has(code));
-      const room = { code, host: clientSlot(), ghosts: [null], ghostCount: 1, round: null, lastActive: Date.now() };
+      const room = {
+        code, host: clientSlot(), ghosts: [null], ghostCount: 1, round: null,
+        movement: normalizeMovement(message.movement), lastActive: Date.now(),
+      };
       rooms.set(code, room);
       assign(socket, room, 'host', null, room.host);
     } else if (message.type === 'join') {
@@ -184,6 +198,9 @@ export async function makeServer({ map } = {}) {
       let message;
       try { message = JSON.parse(raw.toString()); } catch { return; }
       if (!message || typeof message !== 'object') return;
+      if (message.type === 'ping' && Number.isSafeInteger(message.seq)) {
+        return send(socket, { type: 'pong', seq: message.seq, server: serverMetrics });
+      }
       if (!socket.session) return connect(socket, message);
       const { room, role, slot } = socket.session;
       if (slot.socket !== socket) return;
@@ -205,8 +222,11 @@ export async function makeServer({ map } = {}) {
         room.ghostCount = message.count;
         room.ghosts = Array.from({ length: message.count }, (_, index) => room.ghosts[index] ?? null);
         announce(room);
+      } else if (message.type === 'movement' && !room.round) {
+        room.movement = normalizeMovement(message.movement);
+        announce(room);
       } else if (message.type === 'start' && (!room.round || room.round.winner) && ready(room)) {
-        room.round = createRound(map, room.ghostCount);
+        room.round = createRound(map, room.ghostCount, Math.random, room.movement);
         for (const player of [room.host, ...room.ghosts.filter(Boolean)]) {
           player.inputs = [];
           player.lastInput = 0;
@@ -236,9 +256,13 @@ export async function makeServer({ map } = {}) {
   let broadcastTime = 0;
   const simulation = setInterval(() => {
     const now = performance.now();
-    elapsed += Math.min(0.1, (now - previous) / 1000);
+    const gap = now - previous;
+    elapsed += Math.min(100, gap) / 1000;
+    maxGap = Math.max(maxGap, gap);
+    droppedMs += Math.max(0, gap - 100);
     previous = now;
     while (elapsed >= step) {
+      tickCount++;
       for (const room of rooms.values()) {
         if (!room.round || room.round.winner || !ready(room)) continue;
         tickRound(room.round, map,
@@ -256,6 +280,21 @@ export async function makeServer({ map } = {}) {
         if (room.round && !room.round.winner && ready(room)) sendState(room);
       }
       broadcastTime = now;
+      updateCount++;
+    }
+    const metricSpan = now - metricsStarted;
+    if (metricSpan >= 1000) {
+      serverMetrics = {
+        ticks: Math.round(tickCount * 1000 / metricSpan),
+        updates: Math.round(updateCount * 1000 / metricSpan),
+        maxGap: Math.round(maxGap),
+        droppedMs: Math.round(droppedMs),
+      };
+      metricsStarted = now;
+      tickCount = 0;
+      updateCount = 0;
+      maxGap = 0;
+      droppedMs = 0;
     }
   }, 8);
 

@@ -11,8 +11,9 @@
 <body>
   <header class="topbar">
     <a class="brand" href="/" aria-label="Nachtwache Start"><span class="brand-icon" aria-hidden="true"></span>NACHTWACHE</a>
-    <div class="top-actions">
+    <div id="top-actions" class="top-actions">
       <button id="sound" class="button subtle" type="button" hidden>Ton aktivieren</button>
+      <button id="open-diagnostics" class="button subtle" type="button" aria-controls="diagnostics" aria-expanded="false">Diagnose</button>
       <span id="connection" class="connection" role="status">Verbinde …</span>
     </div>
   </header>
@@ -49,6 +50,11 @@
           </div>
         </fieldset>
         <ol id="slots" class="slots" aria-label="Geisterplätze"></ol>
+        <details class="movement-settings">
+          <summary>Tempo einstellen</summary>
+          <div class="movement-fields" id="movement-fields"></div>
+          <button id="reset-movement" class="button subtle" type="button">Standardtempo laden</button>
+        </details>
         <button id="start" class="button primary" type="button" disabled>Runde starten <span aria-hidden="true">→</span></button>
         <p class="rules">Geister mit der Taschenlampe vertreiben oder drei Minuten durchhalten. Leuchtet ausgeschaltete Jäger an, um ihnen aufzuhelfen.</p>
       </div>
@@ -73,10 +79,15 @@
       <header class="gamebar">
         <div><span class="game-role" id="game-role"></span><span id="inline-code" class="inline-code"></span></div>
         <time id="clock" aria-label="Verbleibende Spielzeit">3:00</time>
-        <button id="to-lobby" class="button subtle" type="button" hidden>Zur Lobby</button>
+        <div class="game-tools" id="game-tools">
+          <button id="to-lobby" class="button subtle" type="button" hidden>Zur Lobby</button>
+        </div>
       </header>
       <div id="arena" class="arena">
-        <div id="board" class="board"><canvas id="canvas" aria-label="Spielfeld"></canvas></div>
+        <div id="board" class="board">
+          <canvas id="floor" aria-hidden="true"></canvas>
+          <canvas id="canvas" aria-label="Spielfeld"></canvas>
+        </div>
         <div id="controls" class="controls"></div>
         <div id="round-overlay" class="round-overlay" hidden>
           <div class="panel result">
@@ -90,6 +101,20 @@
 
     <p id="notice" class="notice" role="alert" hidden></p>
   </main>
+
+  <aside id="diagnostics" class="diagnostics panel" aria-labelledby="diagnostic-title" hidden>
+    <div class="diagnostic-header">
+      <h2 id="diagnostic-title">Spieldiagnose</h2>
+      <button id="close-diagnostics" class="button subtle" type="button" aria-label="Diagnose schließen">Schließen</button>
+    </div>
+    <p id="diagnostic-summary" class="diagnostic-summary"></p>
+    <dl id="diagnostic-metrics"></dl>
+    <div class="diagnostic-actions">
+      <button id="copy-diagnostics" type="button" class="button subtle">Bericht kopieren</button>
+      <button id="save-diagnostics" type="button" class="button subtle">JSON laden</button>
+      <span id="diagnostic-status" role="status"></span>
+    </div>
+  </aside>
 
   <template id="control-template">
     <article class="control">

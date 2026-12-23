@@ -1,6 +1,8 @@
 import { assets } from './assets/config.js';
 import { createBoard } from './board.js';
 import { createControls } from './controls.js';
+import { createDiagnostics } from './diagnostics.js';
+import { MOVEMENT_SETTINGS, normalizeMovement } from './movement.js';
 
 const $ = id => document.getElementById(id);
 const role = location.pathname === '/geist' ? 'ghost' : 'host';
@@ -26,11 +28,32 @@ let noticeTimer;
 let audioContext;
 let soundOn = false;
 const sound = assets.warningSound ? new Audio(assets.warningSound) : null;
+const movementKey = 'nachtwache:movement';
+let savedMovement;
+try {
+  savedMovement = JSON.parse(localStorage.getItem(movementKey));
+} catch {
+  savedMovement = null;
+}
+let movement = normalizeMovement(savedMovement);
+let lastRoomPhase;
+let lastPause;
+const diagnosticButton = $('open-diagnostics');
+const diagnostics = createDiagnostics(send, () => ({
+  role,
+  phase: !joined && room ? 'reconnecting' : (room?.paused ? 'paused' : room?.phase ?? 'menu'),
+  ghostCount: room?.ghostCount,
+  movement: room?.movement,
+  field: board?.size(),
+}));
 
 const screens = ['landing', 'join', 'host-lobby', 'ghost-lobby', 'game'];
 function show(id) {
   for (const screen of screens) $(screen).hidden = screen !== id;
-  document.body.classList.toggle('in-game', id === 'game');
+  const playing = id === 'game';
+  document.body.classList.toggle('in-game', playing);
+  const target = $(playing ? 'game-tools' : 'top-actions');
+  if (diagnosticButton.parentElement !== target) target.prepend($('sound'), diagnosticButton);
 }
 
 function notice(text) {
@@ -59,6 +82,9 @@ function clearSession() {
   session = null;
   joined = false;
   room = undefined;
+  diagnostics.setRound(false);
+  lastRoomPhase = undefined;
+  lastPause = undefined;
   resetGame();
   show(role === 'host' ? 'landing' : 'join');
 }
@@ -82,6 +108,7 @@ function connect() {
   live.addEventListener('open', () => {
     reconnectDelay = 350;
     connectionStatus('Verbunden', true);
+    diagnostics.networkStatus(true);
     if (session) send({ type: 'join', role, ...session });
     else if (autoJoin) {
       autoJoin = false;
@@ -90,7 +117,9 @@ function connect() {
   });
   live.addEventListener('message', event => {
     const message = JSON.parse(event.data);
-    if (message.type === 'joined') {
+    if (message.type === 'pong') {
+      diagnostics.pong(message);
+    } else if (message.type === 'joined') {
       joined = true;
       room = message.room;
       map = message.map;
@@ -114,6 +143,8 @@ function connect() {
   });
   live.addEventListener('close', event => {
     joined = false;
+    diagnostics.setRound(false);
+    diagnostics.networkStatus(false, { code: event.code, reason: event.reason });
     controls?.reset();
     if (event.code === 4001) {
       clearSession();
@@ -143,6 +174,7 @@ function renderLobby() {
   resetGame();
   if (role === 'host') {
     show('host-lobby');
+    drawMovement(room.movement);
     document.querySelectorAll('input[name="ghost-count"]').forEach(input => {
       input.checked = Number(input.value) === room.ghostCount;
     });
@@ -187,6 +219,12 @@ function publishInput(refresh = false) {
 
 function renderRoom() {
   if (!joined) return;
+  diagnostics.setRound(room.phase === 'playing' && !room.paused);
+  if (room.phase !== lastRoomPhase || room.paused !== lastPause) {
+    diagnostics.record('room-state', { phase: room.phase, paused: room.paused });
+    lastRoomPhase = room.phase;
+    lastPause = room.paused;
+  }
   if (room.phase === 'lobby') {
     renderLobby();
     return;
@@ -197,8 +235,10 @@ function renderRoom() {
   $('inline-code').textContent = room.code;
   $('to-lobby').hidden = role !== 'host';
   if (!board) {
-    board = createBoard($('canvas'), map, role, localId);
     controls = createControls($('controls'), $('control-template'), role, localId, updateInputs);
+    board = createBoard($('canvas'), map, role, localId, {
+      controlContainer: $('controls'), onFrame: diagnostics.frame,
+    });
   }
   if (room.paused) {
     controls.reset();
@@ -210,6 +250,7 @@ function renderRoom() {
 
 function renderState(state) {
   if (!board) return;
+  diagnostics.snapshot();
   board.push(state);
   controls.update({ ...state, ghostCount: room.ghostCount });
   const seconds = Math.ceil(state.remaining);
@@ -281,13 +322,61 @@ function playWarning(player) {
   }
 }
 
+const movementFields = new Map();
+const format = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
+for (const [name, rule] of Object.entries(MOVEMENT_SETTINGS)) {
+  const field = document.createElement('div');
+  field.className = 'movement-field';
+  const label = document.createElement('label');
+  const input = document.createElement('input');
+  const output = document.createElement('output');
+  input.id = 'movement-' + name;
+  input.type = 'range';
+  input.min = rule.min;
+  input.max = rule.max;
+  input.step = rule.step;
+  label.htmlFor = input.id;
+  label.textContent = rule.label;
+  output.setAttribute('for', input.id);
+  input.addEventListener('input', () => drawMovement({ ...movement, [name]: input.valueAsNumber }));
+  input.addEventListener('change', saveMovement);
+  field.append(label, output, input);
+  $('movement-fields').append(field);
+  movementFields.set(name, { input, output });
+}
+
+function drawMovement(settings) {
+  movement = normalizeMovement(settings);
+  for (const [name, { input, output }] of movementFields) {
+    input.value = movement[name];
+    const value = format.format(movement[name]) + ' ' + MOVEMENT_SETTINGS[name].unit;
+    output.textContent = value;
+    input.setAttribute('aria-valuetext', value);
+  }
+}
+
+function saveMovement() {
+  try {
+    localStorage.setItem(movementKey, JSON.stringify(movement));
+  } catch {
+    // The room still retains its current settings when local storage is unavailable.
+  }
+  send({ type: 'movement', movement });
+}
+
+drawMovement(movement);
+$('reset-movement').addEventListener('click', () => {
+  drawMovement();
+  saveMovement();
+});
+
 $('code').value = requestedCode;
 $('sound').hidden = role !== 'host';
 $('sound').setAttribute('aria-pressed', 'false');
 $('sound').addEventListener('click', () => setAudio(!soundOn));
 $('create').addEventListener('click', () => {
   setAudio(true, true);
-  send({ type: 'create' });
+  send({ type: 'create', movement });
 });
 $('join-form').addEventListener('submit', event => {
   event.preventDefault();

@@ -23,6 +23,12 @@ Die Jäger bewegen sich mit ihren farbigen Joysticks. Die Lichttaste leuchtet, s
 
 Ein Geist sieht das ganze Feld, bleibt für Jäger im Dunkeln verborgen und kann Jäger aus kurzer Distanz mit „Greifen“ ausschalten. Licht macht Geister sichtbar, verlangsamt sie und schwächt sie. Die Jäger gewinnen, wenn sie alle Geister vertreiben oder drei Minuten überstehen. Die Geister gewinnen, wenn alle Jäger ausgeschaltet sind.
 
+## Tempo und Diagnose
+
+Unter **Tempo einstellen** legt das iPad vor der Runde fest, wie schnell die Figuren laufen, im Licht laufen und sich drehen. Das Tempo gilt für alle Geräte im Raum.
+
+**Diagnose** zeigt während der Runde Bildrate, Bildabstände, WebSocket-Rundlaufzeit, eingehende Spielzustände und den Servertakt. Bei Rucklern den Bericht kopieren oder als JSON laden. Er enthält Messwerte und Verbindungsereignisse der letzten Runde, aber keine Einladungslinks oder Anmeldedaten.
+
 ## Karte, Figuren und Ton
 
 - **Kollision.** [map.json](map.json) enthält die Größe der Spielwelt und ihre Wände. Der aktuelle Stand enthält nur die Grenzen der Testfläche. Für rechteckige Kollisionen wird jedes Hindernis als `{"x": 4, "y": 2, "w": 1, "h": 5}` eingetragen. Der Ursprung liegt links oben. Bewegung, Sicht, Taschenlampen, Startplätze und Batterie-Spawns nutzen dieselbe Karte. Nach einer Änderung den Server neu starten.

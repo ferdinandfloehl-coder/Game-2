@@ -1,3 +1,5 @@
+import { normalizeMovement } from './public/movement.js';
+
 export const HUNTER_COUNT = 4;
 export const ROUND_SECONDS = 180;
 export const WARNING_RANGE = 6;
@@ -76,7 +78,7 @@ export function sanitizeInput(input) {
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const between = (min, max, random) => min + random() * (max - min);
 
-export function createRound(map, ghostCount, random = Math.random) {
+export function createRound(map, ghostCount, random = Math.random, movement) {
   const occupied = [];
   function spawn(id, u, v, angle) {
     const target = { x: map.width * u, y: map.height * v };
@@ -91,6 +93,7 @@ export function createRound(map, ghostCount, random = Math.random) {
 
   return {
     remaining: ROUND_SECONDS,
+    movement: normalizeMovement(movement),
     nextBattery: between(7, 11, random),
     nextBatteryId: 1,
     batteries: [],
@@ -109,9 +112,14 @@ export function createRound(map, ghostCount, random = Math.random) {
   };
 }
 
-function move(actor, input, speed, dt, map) {
+function move(actor, input, speed, turnSpeed, dt, map) {
   if (Math.hypot(input.x, input.y) < 0.12) return;
-  actor.angle = Math.atan2(input.y, input.x);
+  const heading = Math.atan2(input.y, input.x);
+  const delta = heading - actor.angle;
+  const shortestTurn = Math.atan2(Math.sin(delta), Math.cos(delta));
+  const turnLimit = turnSpeed * Math.PI / 180 * dt;
+  const angle = actor.angle + Math.max(-turnLimit, Math.min(turnLimit, shortestTurn));
+  actor.angle = Math.atan2(Math.sin(angle), Math.cos(angle));
   const x = actor.x + input.x * speed * dt;
   const y = actor.y + input.y * speed * dt;
   if (canStand(map, x, actor.y)) actor.x = x;
@@ -130,19 +138,24 @@ function inBeam(map, hunter, target, range = BEAM_RANGE) {
 
 export function tickRound(round, map, hunterInputs, ghostInputs, dt, random = Math.random) {
   if (round.winner) return;
+  const movement = round.movement;
   round.remaining = Math.max(0, round.remaining - dt);
   for (const hunter of round.hunters) {
     const input = hunterInputs[hunter.id];
     hunter.protection = Math.max(0, hunter.protection - dt);
-    if (!hunter.down) move(hunter, input, input.action ? 4.1 : 5, dt, map);
     hunter.lit = !hunter.down && input.action && hunter.charge > 0;
+    if (!hunter.down) {
+      const speed = hunter.lit ? movement.hunterLightSpeed : movement.hunterSpeed;
+      move(hunter, input, speed, movement.hunterTurn, dt, map);
+    }
     if (hunter.lit) hunter.charge = Math.max(0, hunter.charge - 16 * dt);
   }
 
   for (const ghost of round.ghosts) {
     if (ghost.health <= 0) continue;
     const input = ghostInputs[ghost.id];
-    move(ghost, input, ghost.revealed ? 3.2 : 5.7, dt, map);
+    const speed = ghost.revealed ? movement.ghostLitSpeed : movement.ghostSpeed;
+    move(ghost, input, speed, movement.ghostTurn, dt, map);
     ghost.cooldown = Math.max(0, ghost.cooldown - dt);
     const beams = round.hunters.filter(hunter => inBeam(map, hunter, ghost)).length;
     ghost.exposure = beams ? 0.2 : Math.max(0, ghost.exposure - dt);

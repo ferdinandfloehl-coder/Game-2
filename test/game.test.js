@@ -88,3 +88,35 @@ test('Everyone spawns within walkable space', () => {
   }
   assert.throws(() => loadMap({ width: 32, height: 20, walls: [{ x: 0, y: 0, w: 32, h: 20 }] }));
 });
+
+test('Room settings apply distinct running and turning speeds to both teams', () => {
+  const round = createRound(open, 1, Math.random, {
+    hunterSpeed: 3, hunterLightSpeed: 2, ghostSpeed: 6, hunterTurn: 90, ghostTurn: 180,
+  });
+  const inputs = noHunters();
+  inputs[0] = { x: 1, y: 0, action: true };
+  inputs[1] = { x: -1, y: 0, action: false };
+  const [lit, running] = round.hunters;
+  const [ghost] = round.ghosts;
+  Object.assign(lit, { x: 5, y: 5, angle: -Math.PI / 2 });
+  Object.assign(running, { x: 25, y: 5, angle: -Math.PI + 0.1 });
+  Object.assign(ghost, { x: 16, y: 14, angle: 0 });
+
+  tickRound(round, open, inputs, [{ x: 0, y: 1, action: false }], 0.1);
+  assert.ok(Math.abs(lit.x - 5.2) < 1e-8);
+  assert.ok(Math.abs(lit.angle + Math.PI * .45) < 1e-8);
+  assert.ok(Math.abs(running.x - 24.7) < 1e-8);
+  assert.ok(Math.abs(Math.abs(running.angle) - Math.PI) < 1e-8);
+  assert.ok(Math.abs(ghost.y - 14.6) < 1e-8);
+  assert.ok(Math.abs(ghost.angle - Math.PI * .1) < 1e-8);
+});
+
+test('Movement defaults are slower and out-of-range values are corrected', () => {
+  const standard = createRound(open, 1).movement;
+  assert.ok(standard.hunterSpeed < 5);
+  assert.ok(standard.ghostSpeed < 5.7);
+  const adjusted = createRound(open, 1, Math.random, { hunterSpeed: -1, ghostTurn: 2500, ghostSpeed: '7' });
+  assert.equal(adjusted.movement.hunterSpeed, 2);
+  assert.equal(adjusted.movement.ghostTurn, 1080);
+  assert.equal(adjusted.movement.ghostSpeed, standard.ghostSpeed);
+});
