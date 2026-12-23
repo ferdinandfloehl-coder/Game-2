@@ -7,10 +7,11 @@ const hunterKeys = [
   ['KeyT', 'KeyG', 'KeyB', 'KeyH', 'KeyY'],
   ['KeyI', 'KeyJ', 'KeyK', 'KeyL', 'KeyO'],
 ];
+const hunterDash = ['KeyQ', 'Slash', 'KeyR', 'KeyU'];
 const ghostKeys = ['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'Space'];
 const ghostAlt = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'];
 
-export function createControls(container, template, role, index, changed) {
+export function createControls(container, template, role, index, changed, { dashEnabled, onDash }) {
   const keys = new Set();
   const isHost = role === 'host';
   const colors = isHost ? HUNTER_COLORS : [GHOST_COLORS[index]];
@@ -49,12 +50,19 @@ export function createControls(container, template, role, index, changed) {
     const knob = stick.firstElementChild;
     const action = panel.querySelector('.action');
     action.setAttribute('aria-label', name + ' · ' + (isHost ? 'Taschenlampe halten' : 'Greifen'));
+    const dash = panel.querySelector('.dash');
+    const dashValue = dash.querySelector('.dash-value');
+    dash.hidden = !dashEnabled;
+    panel.classList.toggle('has-dash', dashEnabled);
+    dash.setAttribute('aria-label', name + ' · Dash');
+    const dashKey = isHost ? hunterDash[id] : 'ShiftLeft';
+    dash.setAttribute('aria-keyshortcuts', dashKey.startsWith('Key') ? dashKey.slice(3) : (isHost ? '/' : 'Shift'));
     const meter = panel.querySelector('.meter');
     meter.setAttribute('aria-valuenow', '100');
     meter.setAttribute('aria-label', name + ' · ' + (isHost ? 'Akku' : 'Energie'));
 
     const player = {
-      panel, meter, action, vector: { x: 0, y: 0 }, pressed: false, keyboardAction: false,
+      panel, meter, action, dash, dashValue, dashKey, vector: { x: 0, y: 0 }, pressed: false, keyboardAction: false,
       layout: isHost ? hunterKeys[id] : ghostKeys, alternate: isHost ? null : ghostAlt,
     };
     let stickPointer = null;
@@ -114,6 +122,18 @@ export function createControls(container, template, role, index, changed) {
       });
     }
 
+    player.requestDash = () => {
+      if (dashEnabled && dash.getAttribute('aria-disabled') !== 'true') onDash(id);
+    };
+    dash.addEventListener('pointerdown', event => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      player.requestDash();
+    });
+    dash.addEventListener('click', event => {
+      if (event.detail === 0) player.requestDash();
+    });
+
     player.clear = () => {
       if (stickPointer !== null && stick.hasPointerCapture(stickPointer)) stick.releasePointerCapture(stickPointer);
       if (actionPointer !== null && action.hasPointerCapture(actionPointer)) action.releasePointerCapture(actionPointer);
@@ -133,6 +153,12 @@ export function createControls(container, template, role, index, changed) {
 
   function onKey(event) {
     if (event.type === 'keydown' && (event.target.closest('input, button, a') || event.metaKey || event.ctrlKey || event.altKey)) return;
+    const dashed = dashEnabled && players.find(player => player.dashKey === event.code);
+    if (dashed && event.type === 'keydown') {
+      event.preventDefault();
+      if (!event.repeat) dashed.requestDash();
+      return;
+    }
     if (!players.some(player => player.layout.includes(event.code) || player.alternate?.includes(event.code))) return;
     event.preventDefault();
     if (event.type === 'keydown') keys.add(event.code);
@@ -159,10 +185,18 @@ export function createControls(container, template, role, index, changed) {
         const value = Math.ceil(isHost ? actor?.charge ?? 0 : (actor?.health ?? 0) / (state.ghostCount === 2 ? 0.75 : 1));
         const label = isHost
           ? (actor?.down ? 'Am Boden' : actor?.near ? 'Geist nah' : '')
-          : (!actor ? 'Vertrieben' : actor.revealed ? 'Sichtbar' : actor.cooldown > 0 ? 'Abklingzeit' : '');
+          : (!actor ? 'Vertrieben' : actor.revealed || actor.dashing ? 'Sichtbar' : actor.cooldown > 0 ? 'Abklingzeit' : '');
         player.panel.classList.toggle('near', Boolean(isHost && actor?.near));
         player.panel.classList.toggle('down', isHost ? Boolean(actor?.down) : !actor);
         if (player.label.textContent !== label) player.label.textContent = label;
+        if (dashEnabled) {
+          const wait = actor?.dashCooldown ?? 0;
+          const ready = Boolean(actor && !actor.down && wait === 0);
+          const text = wait > 0 ? (Math.ceil(wait * 10) / 10).toFixed(1).replace('.', ',') + ' s' : 'Dash';
+          if (player.dashValue.textContent !== text) player.dashValue.textContent = text;
+          if (player.dash.getAttribute('aria-disabled') !== String(!ready)) player.dash.setAttribute('aria-disabled', String(!ready));
+          player.dash.classList.toggle('active', Boolean(actor?.dashing));
+        }
         if (player.percent.textContent !== value + '%') {
           player.percent.textContent = value + '%';
           player.meter.setAttribute('aria-valuenow', value);

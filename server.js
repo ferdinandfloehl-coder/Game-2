@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { WebSocket, WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
-import { normalizeMovement } from './public/movement.js';
+import { DASH_MODES, DEFAULT_DASH_MODE, normalizeMovement } from './public/movement.js';
 import { createRound, emptyInput, HUNTER_COUNT, loadMap, roundView, sanitizeInput, tickRound } from './game.js';
 
 const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -21,6 +21,7 @@ const files = new Map([
   ['/client.js', ['client.js', 'text/javascript; charset=utf-8']],
   ['/controls.js', ['controls.js', 'text/javascript; charset=utf-8']],
   ['/board.js', ['board.js', 'text/javascript; charset=utf-8']],
+  ['/arena-shape.js', ['arena-shape.js', 'text/javascript; charset=utf-8']],
   ['/movement.js', ['movement.js', 'text/javascript; charset=utf-8']],
   ['/diagnostics.js', ['diagnostics.js', 'text/javascript; charset=utf-8']],
   ['/assets/config.js', ['assets/config.js', 'text/javascript; charset=utf-8']],
@@ -31,6 +32,7 @@ function clientSlot() {
     token: randomBytes(22).toString('base64url'),
     socket: null,
     inputs: [],
+    dashes: new Set(),
     lastInput: 0,
   };
 }
@@ -99,6 +101,7 @@ export async function makeServer({ map } = {}) {
       code: room.code,
       ghostCount: room.ghostCount,
       movement: room.movement,
+      dashMode: room.dashMode,
       ghosts: room.ghosts.map(slot => Boolean(slot?.socket)),
       host: Boolean(room.host.socket),
       phase: room.round ? (room.round.winner ? 'finished' : 'playing') : 'lobby',
@@ -132,12 +135,14 @@ export async function makeServer({ map } = {}) {
     const previous = slot.socket;
     slot.socket = socket;
     slot.inputs = [];
+    slot.dashes.clear();
     slot.lastInput = 0;
     previous?.close(4001, 'Verbindung ersetzt');
     socket.session = { room, role, slot };
     room.lastActive = Date.now();
-    const { width, height, walls } = map;
-    send(socket, { type: 'joined', role, index, token: slot.token, room: roomInfo(room), map: { width, height, walls } });
+    const { width, height, walls, cornerCutouts } = map;
+    send(socket, { type: 'joined', role, index, token: slot.token, room: roomInfo(room),
+      map: { width, height, walls, cornerCutouts } });
     sendState(room);
     announce(room);
   }
@@ -155,7 +160,9 @@ export async function makeServer({ map } = {}) {
       } while (rooms.has(code));
       const room = {
         code, host: clientSlot(), ghosts: [null], ghostCount: 1, round: null,
-        movement: normalizeMovement(message.movement), lastActive: Date.now(),
+        movement: normalizeMovement(message.movement),
+        dashMode: DASH_MODES.includes(message.dashMode) ? message.dashMode : DEFAULT_DASH_MODE,
+        lastActive: Date.now(),
       };
       rooms.set(code, room);
       assign(socket, room, 'host', null, room.host);
@@ -210,6 +217,12 @@ export async function makeServer({ map } = {}) {
         slot.lastInput = now;
         return;
       }
+      if (message.type === 'dash' && room.round && !room.round.winner && ready(room)) {
+        const index = message.index;
+        const count = role === 'host' ? HUNTER_COUNT : 1;
+        if (Number.isInteger(index) && index >= 0 && index < count) slot.dashes.add(index);
+        return;
+      }
       if (role !== 'host') return;
 
       if (message.type === 'setup' && (!room.round || room.round.winner) && [1, 2].includes(message.count)) {
@@ -225,10 +238,14 @@ export async function makeServer({ map } = {}) {
       } else if (message.type === 'movement' && !room.round) {
         room.movement = normalizeMovement(message.movement);
         announce(room);
+      } else if (message.type === 'dash-mode' && !room.round && DASH_MODES.includes(message.mode)) {
+        room.dashMode = message.mode;
+        announce(room);
       } else if (message.type === 'start' && (!room.round || room.round.winner) && ready(room)) {
-        room.round = createRound(map, room.ghostCount, Math.random, room.movement);
+        room.round = createRound(map, room.ghostCount, Math.random, room.movement, room.dashMode);
         for (const player of [room.host, ...room.ghosts.filter(Boolean)]) {
           player.inputs = [];
+          player.dashes.clear();
           player.lastInput = 0;
         }
         announce(room);
@@ -243,13 +260,19 @@ export async function makeServer({ map } = {}) {
       const { room, slot } = socket.session;
       if (slot.socket !== socket) return;
       slot.socket = null;
-      slot.inputs = [];
+      for (const player of [room.host, ...room.ghosts.filter(Boolean)]) {
+        player.inputs = [];
+        player.dashes.clear();
+      }
       room.lastActive = Date.now();
       announce(room);
     });
   });
 
-  const readInput = (slot, index, now) => (now - slot.lastInput < INPUT_TIMEOUT && slot.inputs[index]) || emptyInput();
+  function readInput(slot, index, now) {
+    const input = (now - slot.lastInput < INPUT_TIMEOUT && slot.inputs[index]) || emptyInput();
+    return slot.dashes.delete(index) ? { ...input, dash: true } : input;
+  }
   const step = 1 / 60;
   let previous = performance.now();
   let elapsed = 0;

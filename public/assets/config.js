@@ -3,4 +3,5 @@ export const assets = {
   hunters: [null, null, null, null],
   ghosts: [null, null],
   warningSound: null,
+  mapArt: null,
 };

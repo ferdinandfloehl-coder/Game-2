@@ -120,3 +120,54 @@ test('Movement defaults are slower and out-of-range values are corrected', () =>
   assert.equal(adjusted.movement.ghostTurn, 1080);
   assert.equal(adjusted.movement.ghostSpeed, standard.ghostSpeed);
 });
+
+test('Cross-shaped arenas have connected arms and closed corners for movement, sight and spawns', () => {
+  const cross = loadMap({ width: 36, height: 24, cornerCutouts: { width: 6, height: 4.5 } });
+  for (const [x, y] of [[3, 2], [33, 2], [3, 22], [33, 22]]) assert.equal(canStand(cross, x, y), false);
+  for (const [x, y] of [[18, 2], [3, 12], [33, 12], [18, 22], [18, 12]]) assert.equal(canStand(cross, x, y), true);
+  assert.equal(canSee(cross, { x: 4, y: 5.25 }, { x: 6.75, y: 2.25 }), false);
+  assert.equal(canSee(cross, { x: 3, y: 12 }, { x: 33, y: 12 }), true);
+  const round = createRound(cross, 2, () => 0);
+  round.nextBattery = 0;
+  tickRound(round, cross, noHunters(), [emptyInput(), emptyInput()], step, () => 0);
+  for (const { x, y } of [...round.hunters, ...round.ghosts, ...round.batteries]) assert.ok(canStand(cross, x, y));
+});
+
+test('Dash accelerates once, respects collisions and cannot fire during recovery', () => {
+  const round = createRound(wall, 1, Math.random, { hunterSpeed: 4 }, 'all');
+  const hunter = round.hunters[0];
+  Object.assign(hunter, { x: 8.6, y: 4, angle: 0 });
+  const input = noHunters();
+  input[0] = { x: 1, y: 0, action: false, dash: true };
+  tickRound(round, wall, input, idle(), step);
+  assert.ok(hunter.x > 8.6 + 4 * step * 2);
+  assert.ok(hunter.dashTime > 0);
+  assert.ok(hunter.dashCooldown > 3);
+  input[0].dash = false;
+  for (let frame = 0; frame < 20; frame++) tickRound(round, wall, input, idle(), step);
+  assert.ok(hunter.x <= 9.62);
+  assert.equal(hunter.dashTime, 0);
+  input[0].dash = true;
+  tickRound(round, wall, input, idle(), step);
+  assert.equal(hunter.dashTime, 0);
+  assert.equal(roundView(round, 'host').hunters[0].dashing, false);
+});
+
+test('Dash modes grant the boost to the configured team and briefly reveal dashing ghosts', () => {
+  const inputs = noHunters();
+  inputs[0] = { ...emptyInput(), dash: true };
+  const ghostInputs = [{ ...emptyInput(), dash: true }];
+
+  const ghostOnly = createRound(open, 1, Math.random, undefined, 'ghosts');
+  tickRound(ghostOnly, open, inputs, ghostInputs, step);
+  assert.equal(ghostOnly.hunters[0].dashTime, 0);
+  assert.ok(ghostOnly.ghosts[0].dashTime > 0);
+  assert.ok(roundView(ghostOnly, 'host').ghosts[0].dashing);
+  for (let frame = 0; frame < 20; frame++) tickRound(ghostOnly, open, noHunters(), idle(), step);
+  assert.equal(roundView(ghostOnly, 'host').ghosts.length, 0);
+
+  const off = createRound(open, 1, Math.random, undefined, 'off');
+  tickRound(off, open, inputs, ghostInputs, step);
+  assert.equal(off.hunters[0].dashCooldown, 0);
+  assert.equal(off.ghosts[0].dashCooldown, 0);
+});

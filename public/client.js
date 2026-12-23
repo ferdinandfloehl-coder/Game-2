@@ -2,7 +2,7 @@ import { assets } from './assets/config.js';
 import { createBoard } from './board.js';
 import { createControls } from './controls.js';
 import { createDiagnostics } from './diagnostics.js';
-import { MOVEMENT_SETTINGS, normalizeMovement } from './movement.js';
+import { DASH_MODES, DEFAULT_DASH_MODE, MOVEMENT_SETTINGS, normalizeMovement } from './movement.js';
 
 const $ = id => document.getElementById(id);
 const role = location.pathname === '/geist' ? 'ghost' : 'host';
@@ -30,8 +30,11 @@ let soundOn = false;
 const sound = assets.warningSound ? new Audio(assets.warningSound) : null;
 const movementKey = 'nachtwache:movement';
 let savedMovement;
+let dashMode = DEFAULT_DASH_MODE;
 try {
   savedMovement = JSON.parse(localStorage.getItem(movementKey));
+  const savedDashMode = localStorage.getItem('nachtwache:dash-mode');
+  if (DASH_MODES.includes(savedDashMode)) dashMode = savedDashMode;
 } catch {
   savedMovement = null;
 }
@@ -44,6 +47,7 @@ const diagnostics = createDiagnostics(send, () => ({
   phase: !joined && room ? 'reconnecting' : (room?.paused ? 'paused' : room?.phase ?? 'menu'),
   ghostCount: room?.ghostCount,
   movement: room?.movement,
+  dashMode: room?.dashMode,
   field: board?.size(),
 }));
 
@@ -175,6 +179,8 @@ function renderLobby() {
   if (role === 'host') {
     show('host-lobby');
     drawMovement(room.movement);
+    dashMode = room.dashMode ?? DEFAULT_DASH_MODE;
+    $('dash-mode').value = dashMode;
     document.querySelectorAll('input[name="ghost-count"]').forEach(input => {
       input.checked = Number(input.value) === room.ghostCount;
     });
@@ -235,7 +241,15 @@ function renderRoom() {
   $('inline-code').textContent = room.code;
   $('to-lobby').hidden = role !== 'host';
   if (!board) {
-    controls = createControls($('controls'), $('control-template'), role, localId, updateInputs);
+    const dashEnabled = role === 'host' ? room.dashMode === 'all' : room.dashMode !== 'off';
+    controls = createControls($('controls'), $('control-template'), role, localId, updateInputs, {
+      dashEnabled,
+      onDash(index) {
+        if (!joined || room.phase !== 'playing' || room.paused) return;
+        publishInput(true);
+        send({ type: 'dash', index });
+      },
+    });
     board = createBoard($('canvas'), map, role, localId, {
       controlContainer: $('controls'), onFrame: diagnostics.frame,
     });
@@ -376,13 +390,22 @@ $('sound').setAttribute('aria-pressed', 'false');
 $('sound').addEventListener('click', () => setAudio(!soundOn));
 $('create').addEventListener('click', () => {
   setAudio(true, true);
-  send({ type: 'create', movement });
+  send({ type: 'create', movement, dashMode });
 });
 $('join-form').addEventListener('submit', event => {
   event.preventDefault();
   joinAsGuest($('code').value.trim().toUpperCase());
 });
 $('ghost-count').addEventListener('change', event => send({ type: 'setup', count: Number(event.target.value) }));
+$('dash-mode').addEventListener('change', event => {
+  dashMode = event.target.value;
+  try {
+    localStorage.setItem('nachtwache:dash-mode', dashMode);
+  } catch {
+    // The room still retains its current settings when local storage is unavailable.
+  }
+  send({ type: 'dash-mode', mode: dashMode });
+});
 $('start').addEventListener('click', () => {
   if (soundOn && audioContext?.state === 'suspended') audioContext.resume().catch(() => {});
   send({ type: 'start' });

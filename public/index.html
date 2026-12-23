@@ -50,6 +50,14 @@
           </div>
         </fieldset>
         <ol id="slots" class="slots" aria-label="Geisterplätze"></ol>
+        <div class="dash-setup">
+          <label for="dash-mode">Dash</label>
+          <select id="dash-mode">
+            <option value="all">Alle Figuren</option>
+            <option value="ghosts">Nur Geister</option>
+            <option value="off">Aus</option>
+          </select>
+        </div>
         <details class="movement-settings">
           <summary>Tempo einstellen</summary>
           <div class="movement-fields" id="movement-fields"></div>
@@ -129,7 +137,10 @@
       </div>
       <div class="control-buttons">
         <div class="joystick" aria-hidden="true"><span class="stick-knob"></span></div>
-        <button class="action" type="button"><span class="action-symbol" aria-hidden="true"></span><span class="action-name"></span></button>
+        <div class="control-actions">
+          <button class="action" type="button"><span class="action-symbol" aria-hidden="true"></span><span class="action-name"></span></button>
+          <button class="dash" type="button" hidden><span class="dash-icon" aria-hidden="true">»</span><span class="dash-value">Dash</span></button>
+        </div>
       </div>
     </article>
   </template>

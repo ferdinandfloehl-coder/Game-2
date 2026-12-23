@@ -15,3 +15,7 @@ export function normalizeMovement(settings) {
     return [name, Number(stepped.toFixed(1))];
   }));
 }
+
+export const DASH_MODES = Object.freeze(['off', 'ghosts', 'all']);
+export const DEFAULT_DASH_MODE = 'all';
+export const DASH_COOLDOWN = 3.2;

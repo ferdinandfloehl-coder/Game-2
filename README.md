@@ -25,13 +25,14 @@ Ein Geist sieht das ganze Feld, bleibt für Jäger im Dunkeln verborgen und kann
 
 ## Tempo und Diagnose
 
-Unter **Tempo einstellen** legt das iPad vor der Runde fest, wie schnell die Figuren laufen, im Licht laufen und sich drehen. Das Tempo gilt für alle Geräte im Raum.
+Unter **Tempo einstellen** legt das iPad vor der Runde fest, wie schnell die Figuren laufen, im Licht laufen und sich drehen. Das Tempo gilt für alle Geräte im Raum. **Dash** schaltet den kurzen Sprint für alle Figuren, nur für Geister oder ganz aus. Beim Dash wird ein Geist auf dem iPad kurz sichtbar. Die Dash-Taste zeigt die Wartezeit bis zum nächsten Sprint.
 
 **Diagnose** zeigt während der Runde Bildrate, Bildabstände, WebSocket-Rundlaufzeit, eingehende Spielzustände und den Servertakt. Bei Rucklern den Bericht kopieren oder als JSON laden. Er enthält Messwerte und Verbindungsereignisse der letzten Runde, aber keine Einladungslinks oder Anmeldedaten.
 
 ## Karte, Figuren und Ton
 
-- **Kollision.** [map.json](map.json) enthält die Größe der Spielwelt und ihre Wände. Der aktuelle Stand enthält nur die Grenzen der Testfläche. Für rechteckige Kollisionen wird jedes Hindernis als `{"x": 4, "y": 2, "w": 1, "h": 5}` eingetragen. Der Ursprung liegt links oben. Bewegung, Sicht, Taschenlampen, Startplätze und Batterie-Spawns nutzen dieselbe Karte. Nach einer Änderung den Server neu starten.
+- **Kollision.** [map.json](map.json) enthält die Größe der Spielwelt und ihre Wände. Die Testarena ist ein Kreuz mit ausgesparten Ecken. Mit `cornerCutouts` lassen sich die vier Ecken als gleich große Rechtecke ausschneiden. Ohne dieses Feld ist die Arena rechteckig. Für rechteckige Kollisionen wird jedes Hindernis als `{"x": 4, "y": 2, "w": 1, "h": 5}` eingetragen. Der Ursprung liegt links oben. Bewegung, Sicht, Taschenlampen, Startplätze und Batterie-Spawns nutzen dieselbe Karte. Nach einer Änderung den Server neu starten.
+- **Oberfläche.** Für eigene Kartenoptik in einem zweiten Layer zeichnen, passgenau zur Kollisionskarte exportieren und die PNG- oder WebP-Datei in `public/assets/` ablegen. In [config.js](public/assets/config.js) die URL als `mapArt` eintragen. Das Kreuz ist aktuell 36 × 24 Feldeinheiten groß und passt beispielsweise zu einem 1440 × 960 px großen Export.
 - **Figuren.** Bilddateien in `public/assets/` ablegen und die URLs für die vier Jäger und zwei Geister in [config.js](public/assets/config.js) eintragen. `null` zeigt die geometrischen Platzhalter.
 - **Warnton.** Für einen eigenen Ton die Audiodatei in `public/assets/` ablegen und die URL als `warningSound` eintragen. Bis dahin verwendet das iPad zwei kurze Web-Audio-Töne.
 

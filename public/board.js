@@ -1,3 +1,4 @@
+import { arenaArms, cornerObstacles } from './arena-shape.js';
 import { assets } from './assets/config.js';
 import { GHOST_COLORS, HUNTER_COLORS } from './controls.js';
 
@@ -11,9 +12,10 @@ function images(sources) {
 }
 
 const portraits = { hunter: images(assets.hunters), ghost: images(assets.ghosts) };
+const [mapArt] = images([assets.mapArt]);
 const BEAM_ANGLE = Math.PI / 7;
 
-function drawLight(ctx, hunter, color, map) {
+function drawLight(ctx, hunter, color, obstacles) {
   const { x, y, angle } = hunter;
   const radius = 6;
   ctx.beginPath();
@@ -23,7 +25,7 @@ function drawLight(ctx, hunter, color, map) {
     const dx = Math.cos(heading);
     const dy = Math.sin(heading);
     let extent = radius;
-    for (const wall of map.walls) {
+    for (const wall of obstacles) {
       const tx = dx ? [(wall.x - x) / dx, (wall.x + wall.w - x) / dx] : (x >= wall.x && x <= wall.x + wall.w ? [-Infinity, Infinity] : [Infinity, Infinity]);
       const ty = dy ? [(wall.y - y) / dy, (wall.y + wall.h - y) / dy] : (y >= wall.y && y <= wall.y + wall.h ? [-Infinity, Infinity] : [Infinity, Infinity]);
       const start = Math.max(0, Math.min(...tx), Math.min(...ty));
@@ -44,9 +46,31 @@ function drawLight(ctx, hunter, color, map) {
   ctx.stroke();
 }
 
+function drawDash(ctx, actor, color) {
+  if (!actor.dashing) return;
+  ctx.save();
+  ctx.translate(actor.x, actor.y);
+  ctx.rotate(actor.dashAngle);
+  const trail = ctx.createLinearGradient(-1.6, 0, 0, 0);
+  trail.addColorStop(0, color + '00');
+  trail.addColorStop(.8, color + 'aa');
+  trail.addColorStop(1, color);
+  ctx.strokeStyle = trail;
+  ctx.lineWidth = .09;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-1.6, -.19);
+  ctx.lineTo(-.1, -.19);
+  ctx.moveTo(-1.6, .19);
+  ctx.lineTo(-.1, .19);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawActor(ctx, actor, kind, color, current) {
   const { x, y, angle, down } = actor;
   const image = portraits[kind][actor.id];
+  drawDash(ctx, actor, color);
   ctx.save();
   ctx.translate(x, y);
   ctx.globalAlpha = down ? .62 : 1;
@@ -134,79 +158,134 @@ function interpolate(older, newer, t) {
   };
 }
 
+function outlineFor({ width, height, cornerCutouts }) {
+  const shape = new Path2D();
+  if (!cornerCutouts) {
+    shape.rect(0, 0, width, height);
+    return shape;
+  }
+  const { width: x, height: y } = cornerCutouts;
+  const points = [
+    [x, 0], [width - x, 0], [width - x, y], [width, y],
+    [width, height - y], [width - x, height - y], [width - x, height], [x, height],
+    [x, height - y], [0, height - y], [0, y], [x, y],
+  ];
+  shape.moveTo(...points[0]);
+  for (const point of points.slice(1)) shape.lineTo(...point);
+  shape.closePath();
+  return shape;
+}
+
+function drawScenery(ctx, map, shape) {
+  const { width, height, walls } = map;
+  ctx.clearRect(0, 0, width, height);
+  ctx.save();
+  ctx.clip(shape);
+  if (mapArt?.complete && mapArt.naturalWidth) {
+    ctx.drawImage(mapArt, 0, 0, width, height);
+  } else {
+    const floor = ctx.createRadialGradient(width / 2, height / 2, 0, width / 2,
+      height / 2, Math.hypot(width, height) / 2);
+    floor.addColorStop(0, '#222938');
+    floor.addColorStop(0.7, '#171e2b');
+    floor.addColorStop(1, '#101622');
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, 0, width, height);
+    ctx.lineWidth = .027;
+    ctx.strokeStyle = '#7896ba16';
+    ctx.beginPath();
+    for (let x = 2; x < width; x += 2) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, height);
+    }
+    for (let y = 2; y < height; y += 2) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+    }
+    ctx.stroke();
+    ctx.fillStyle = '#4e6382';
+    for (let x = .5; x < width; x++) {
+      for (let y = .5; y < height; y++) ctx.fillRect(x, y, .065, .065);
+    }
+    for (const wall of walls) {
+      ctx.fillStyle = '#303d52';
+      ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
+      ctx.strokeStyle = '#758aa7';
+      ctx.strokeRect(wall.x, wall.y, wall.w, wall.h);
+    }
+  }
+  ctx.strokeStyle = '#697f9f';
+  ctx.lineWidth = .16;
+  ctx.stroke(shape);
+  ctx.restore();
+}
+
+function fitMap(map, area, cards) {
+  const margin = 9;
+  const arms = arenaArms(map);
+  const maximum = Math.min((area.width - 2 * margin) / map.width, (area.height - 2 * margin) / map.height);
+  if (maximum <= 0 || !cards.length) return maximum;
+
+  function fits(scale) {
+    const left = area.left + (area.width - map.width * scale) / 2;
+    const top = area.top + (area.height - map.height * scale) / 2;
+    return arms.every(arm => cards.every(card =>
+      card.right + margin <= left + arm.x * scale ||
+      card.left - margin >= left + (arm.x + arm.w) * scale ||
+      card.bottom + margin <= top + arm.y * scale ||
+      card.top - margin >= top + (arm.y + arm.h) * scale));
+  }
+
+  if (fits(maximum)) return maximum;
+  let lower = 0;
+  let upper = maximum;
+  for (let attempt = 0; attempt < 14; attempt++) {
+    const middle = (lower + upper) / 2;
+    if (fits(middle)) lower = middle;
+    else upper = middle;
+  }
+  return lower;
+}
+
 export function createBoard(canvas, map, role, localId, { controlContainer, onFrame } = {}) {
   const board = canvas.parentElement;
   const floorCanvas = board.querySelector('#floor');
   const ctx = canvas.getContext('2d');
-  const floorContext = floorCanvas.getContext('2d', { alpha: false });
+  const floorContext = floorCanvas.getContext('2d');
+  const shape = outlineFor(map);
+  const obstacles = [...map.walls, ...cornerObstacles(map)];
   let frame = 0;
   const snapshots = [];
   let field = null;
   let rendered;
   const scenery = document.createElement('canvas');
-  const cellScale = Math.min(36, 2000 / Math.max(map.width, map.height));
-  scenery.width = Math.ceil(map.width * cellScale);
-  scenery.height = Math.ceil(map.height * cellScale);
+  const cellScale = Math.min(42, 2200 / Math.max(map.width, map.height));
+  scenery.width = Math.round(map.width * cellScale);
+  scenery.height = Math.round(map.height * cellScale);
   const background = scenery.getContext('2d');
-  background.scale(cellScale, cellScale);
-  const floor = background.createRadialGradient(map.width / 2, map.height / 2, 0, map.width / 2,
-    map.height / 2, Math.hypot(map.width, map.height) / 2);
-  floor.addColorStop(0, '#222938');
-  floor.addColorStop(0.7, '#171e2b');
-  floor.addColorStop(1, '#101622');
-  background.fillStyle = floor;
-  background.fillRect(0, 0, map.width, map.height);
-  background.lineWidth = .027;
-  background.strokeStyle = '#7896ba16';
-  background.beginPath();
-  for (let x = 2; x < map.width; x += 2) {
-    background.moveTo(x, 0);
-    background.lineTo(x, map.height);
+  background.scale(scenery.width / map.width, scenery.height / map.height);
+
+  function paintFloor() {
+    floorContext.clearRect(0, 0, floorCanvas.width, floorCanvas.height);
+    floorContext.drawImage(scenery, 0, 0, floorCanvas.width, floorCanvas.height);
   }
-  for (let y = 2; y < map.height; y += 2) {
-    background.moveTo(0, y);
-    background.lineTo(map.width, y);
+
+  function refreshArt() {
+    drawScenery(background, map, shape);
+    if (field) paintFloor();
   }
-  background.stroke();
-  background.fillStyle = '#4e6382';
-  for (let x = .5; x < map.width; x++) {
-    for (let y = .5; y < map.height; y++) background.fillRect(x, y, .065, .065);
-  }
-  background.strokeStyle = '#697f9f';
-  background.lineWidth = .08;
-  background.strokeRect(.04, .04, map.width - .08, map.height - .08);
-  background.strokeStyle = '#52668360';
-  background.lineWidth = .04;
-  background.strokeRect(.22, .22, map.width - .44, map.height - .44);
-  for (const wall of map.walls) {
-    background.fillStyle = '#303d52';
-    background.fillRect(wall.x, wall.y, wall.w, wall.h);
-    background.strokeStyle = '#758aa7';
-    background.strokeRect(wall.x, wall.y, wall.w, wall.h);
-  }
+  refreshArt();
+  if (mapArt && !mapArt.complete) mapArt.addEventListener('load', refreshArt);
 
   function resize() {
     const bounds = board.getBoundingClientRect();
-    const left = bounds.left + board.clientLeft;
-    const top = bounds.top + board.clientTop;
-    const availableWidth = board.clientWidth;
-    const availableHeight = board.clientHeight;
-    let side = 0;
-    let end = 0;
-    if (role === 'host' && controlContainer) {
-      for (const [index, control] of [...controlContainer.children].entries()) {
-        const card = control.getBoundingClientRect();
-        // Keep the entire field clear of the corner controls in either layout.
-        side = Math.max(side, index % 2 === 0 ? card.right - left : left + availableWidth - card.left);
-        end = Math.max(end, index < 2 ? card.bottom - top : top + availableHeight - card.top);
-      }
-    }
-    const fit = (horizontal, vertical) => Math.min(
-      (availableWidth - 2 * horizontal) / map.width,
-      (availableHeight - 2 * vertical) / map.height,
-    );
-    const margin = 9;
-    const cssScale = Math.max(fit(margin + side, margin), fit(margin, margin + end));
+    const area = {
+      left: bounds.left + board.clientLeft, top: bounds.top + board.clientTop,
+      width: board.clientWidth, height: board.clientHeight,
+    };
+    const cards = role === 'host' && controlContainer
+      ? Array.from(controlContainer.children, control => control.getBoundingClientRect()) : [];
+    const cssScale = fitMap(map, area, cards);
     if (cssScale <= 0) return;
 
     const width = Math.round(map.width * cssScale);
@@ -222,7 +301,7 @@ export function createBoard(canvas, map, role, localId, { controlContainer, onFr
     canvas.height = canvasHeight;
     floorCanvas.width = canvasWidth;
     floorCanvas.height = canvasHeight;
-    floorContext.drawImage(scenery, 0, 0, canvasWidth, canvasHeight);
+    paintFloor();
     rendered = undefined;
   }
 
@@ -231,7 +310,8 @@ export function createBoard(canvas, map, role, localId, { controlContainer, onFr
       const current = next[index];
       return actor.id === current.id && actor.x === current.x && actor.y === current.y &&
         actor.angle === current.angle && actor.lit === current.lit &&
-        actor.down === current.down && actor.rescue === current.rescue;
+        actor.down === current.down && actor.rescue === current.rescue &&
+        actor.dashing === current.dashing && (!actor.dashing || actor.dashAngle === current.dashAngle);
     });
   }
 
@@ -254,12 +334,15 @@ export function createBoard(canvas, map, role, localId, { controlContainer, onFr
     ctx.resetTransform();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(canvas.width / map.width, 0, 0, canvas.height / map.height, 0, 0);
+    ctx.save();
+    ctx.clip(shape);
     for (const hunter of hunters) {
-      if (hunter.lit) drawLight(ctx, hunter, HUNTER_COLORS[hunter.id], map);
+      if (hunter.lit) drawLight(ctx, hunter, HUNTER_COLORS[hunter.id], obstacles);
     }
     for (const battery of batteries) drawBattery(ctx, battery);
     for (const hunter of hunters) drawActor(ctx, hunter, 'hunter', HUNTER_COLORS[hunter.id], false);
     for (const ghost of ghosts) drawActor(ctx, ghost, 'ghost', GHOST_COLORS[ghost.id], role === 'ghost' && localId === ghost.id);
+    ctx.restore();
     rendered = { hunters, ghosts, batteries };
   }
 
@@ -279,6 +362,7 @@ export function createBoard(canvas, map, role, localId, { controlContainer, onFr
     },
     destroy() {
       observer.disconnect();
+      mapArt?.removeEventListener('load', refreshArt);
       cancelAnimationFrame(frame);
     },
   };

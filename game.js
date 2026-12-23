@@ -1,4 +1,5 @@
-import { normalizeMovement } from './public/movement.js';
+import { cornerObstacles } from './public/arena-shape.js';
+import { DASH_COOLDOWN, DASH_MODES, DEFAULT_DASH_MODE, normalizeMovement } from './public/movement.js';
 
 export const HUNTER_COUNT = 4;
 export const ROUND_SECONDS = 180;
@@ -7,12 +8,19 @@ const PLAYER_RADIUS = 0.39;
 const BEAM_RANGE = 6;
 const BEAM_COSINE = Math.cos(Math.PI / 7);
 const MAX_LIGHT = 100;
+const DASH_DURATION = 0.24;
+const DASH_MULTIPLIER = 2.6;
 
 export function loadMap(data) {
-  const { width, height, walls = [] } = data;
+  const { width, height, walls = [], cornerCutouts = null } = data;
   if (!Number.isFinite(width) || !Number.isFinite(height) || width < 8 || height < 8 ||
       width > 128 || height > 128 || !Array.isArray(walls)) {
     throw new Error('Die Karte braucht eine Breite und Höhe zwischen 8 und 128 sowie eine Liste von Wänden.');
+  }
+  if (cornerCutouts != null && (!Number.isFinite(cornerCutouts.width) || !Number.isFinite(cornerCutouts.height) ||
+      cornerCutouts.width <= 0 || cornerCutouts.height <= 0 ||
+      cornerCutouts.width * 2 >= width - 2 || cornerCutouts.height * 2 >= height - 2)) {
+    throw new Error('Die Eckenausschnitte müssen vier Ecken freilassen und durchgehende Arme behalten.');
   }
   for (const wall of walls) {
     if (![wall.x, wall.y, wall.w, wall.h].every(Number.isFinite) || wall.x < 0 ||
@@ -20,7 +28,8 @@ export function loadMap(data) {
       throw new Error('Jede Wand muss als Rechteck vollständig innerhalb der Karte liegen.');
     }
   }
-  const map = { width, height, walls };
+  const map = { width, height, walls, cornerCutouts };
+  map.collision = [...walls, ...cornerObstacles(map)];
   const walkable = [];
   for (let y = 0.75; y < height; y += 0.75) {
     for (let x = 0.75; x < width; x += 0.75) {
@@ -35,7 +44,7 @@ export function canStand(map, x, y) {
   if (x < PLAYER_RADIUS || y < PLAYER_RADIUS || x > map.width - PLAYER_RADIUS || y > map.height - PLAYER_RADIUS) {
     return false;
   }
-  return !map.walls.some(wall => {
+  return !map.collision.some(wall => {
     const nearX = Math.max(wall.x, Math.min(x, wall.x + wall.w));
     const nearY = Math.max(wall.y, Math.min(y, wall.y + wall.h));
     return Math.hypot(x - nearX, y - nearY) < PLAYER_RADIUS;
@@ -45,7 +54,7 @@ export function canStand(map, x, y) {
 export function canSee(map, from, to) {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
-  return !map.walls.some(wall => {
+  return !map.collision.some(wall => {
     let entry = 0;
     let exit = 1;
     for (const [origin, delta, min, max] of [
@@ -66,7 +75,7 @@ export function canSee(map, from, to) {
   });
 }
 
-export const emptyInput = () => ({ x: 0, y: 0, action: false });
+export const emptyInput = () => ({ x: 0, y: 0, action: false, dash: false });
 
 export function sanitizeInput(input) {
   const x = Number.isFinite(input?.x) ? input.x : 0;
@@ -78,7 +87,7 @@ export function sanitizeInput(input) {
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const between = (min, max, random) => min + random() * (max - min);
 
-export function createRound(map, ghostCount, random = Math.random, movement) {
+export function createRound(map, ghostCount, random = Math.random, movement, dashMode = DEFAULT_DASH_MODE) {
   const occupied = [];
   function spawn(id, u, v, angle) {
     const target = { x: map.width * u, y: map.height * v };
@@ -88,12 +97,13 @@ export function createRound(map, ghostCount, random = Math.random, movement) {
     }, null);
     if (!position) throw new Error('Auf der Karte fehlen freie Startplätze.');
     occupied.push(position);
-    return { id, ...position, angle };
+    return { id, ...position, angle, dashAngle: angle, dashCooldown: 0, dashTime: 0 };
   }
 
   return {
     remaining: ROUND_SECONDS,
     movement: normalizeMovement(movement),
+    dashMode: DASH_MODES.includes(dashMode) ? dashMode : DEFAULT_DASH_MODE,
     nextBattery: between(7, 11, random),
     nextBatteryId: 1,
     batteries: [],
@@ -126,6 +136,23 @@ function move(actor, input, speed, turnSpeed, dt, map) {
   if (canStand(map, actor.x, y)) actor.y = y;
 }
 
+function advanceActor(actor, input, speed, turnSpeed, dt, map, dashEnabled) {
+  actor.dashCooldown = Math.max(0, actor.dashCooldown - dt);
+  if (dashEnabled && input.dash && actor.dashCooldown === 0) {
+    actor.dashAngle = Math.hypot(input.x, input.y) >= 0.12 ? Math.atan2(input.y, input.x) : actor.angle;
+    actor.dashTime = DASH_DURATION;
+    actor.dashCooldown = DASH_COOLDOWN;
+  }
+
+  const burst = Math.min(dt, actor.dashTime);
+  if (burst) {
+    move(actor, { x: Math.cos(actor.dashAngle), y: Math.sin(actor.dashAngle) },
+      speed * DASH_MULTIPLIER, turnSpeed, burst, map);
+    actor.dashTime -= burst;
+  }
+  if (dt > burst) move(actor, input, speed, turnSpeed, dt - burst, map);
+}
+
 function inBeam(map, hunter, target, range = BEAM_RANGE) {
   if (!hunter.lit) return false;
   const dx = target.x - hunter.x;
@@ -146,7 +173,10 @@ export function tickRound(round, map, hunterInputs, ghostInputs, dt, random = Ma
     hunter.lit = !hunter.down && input.action && hunter.charge > 0;
     if (!hunter.down) {
       const speed = hunter.lit ? movement.hunterLightSpeed : movement.hunterSpeed;
-      move(hunter, input, speed, movement.hunterTurn, dt, map);
+      advanceActor(hunter, input, speed, movement.hunterTurn, dt, map, round.dashMode === 'all');
+    } else {
+      hunter.dashTime = 0;
+      hunter.dashCooldown = Math.max(0, hunter.dashCooldown - dt);
     }
     if (hunter.lit) hunter.charge = Math.max(0, hunter.charge - 16 * dt);
   }
@@ -155,13 +185,13 @@ export function tickRound(round, map, hunterInputs, ghostInputs, dt, random = Ma
     if (ghost.health <= 0) continue;
     const input = ghostInputs[ghost.id];
     const speed = ghost.revealed ? movement.ghostLitSpeed : movement.ghostSpeed;
-    move(ghost, input, speed, movement.ghostTurn, dt, map);
+    advanceActor(ghost, input, speed, movement.ghostTurn, dt, map, round.dashMode !== 'off');
     ghost.cooldown = Math.max(0, ghost.cooldown - dt);
     const beams = round.hunters.filter(hunter => inBeam(map, hunter, ghost)).length;
     ghost.exposure = beams ? 0.2 : Math.max(0, ghost.exposure - dt);
     ghost.revealed = ghost.exposure > 0;
     ghost.health = Math.max(0, ghost.health - 33 * beams * dt);
-    if (ghost.health <= 0 || ghost.revealed || !input.action || ghost.cooldown > 0) continue;
+    if (ghost.health <= 0 || ghost.revealed || ghost.dashTime > 0 || !input.action || ghost.cooldown > 0) continue;
 
     const target = round.hunters.reduce((closest, hunter) => {
       if (hunter.down || hunter.protection > 0 || distance(ghost, hunter) > 1.15 || !canSee(map, ghost, hunter)) {
@@ -172,6 +202,7 @@ export function tickRound(round, map, hunterInputs, ghostInputs, dt, random = Ma
     if (target) {
       target.down = true;
       target.lit = false;
+      target.dashTime = 0;
       ghost.cooldown = 2.5;
       ghost.exposure = 0.55;
       ghost.revealed = true;
@@ -217,11 +248,13 @@ export function roundView(round, role) {
   return {
     remaining: round.remaining,
     winner: round.winner,
-    hunters: round.hunters.map(({ id, x, y, angle, charge, lit, down, rescue, near }) =>
-      ({ id, x, y, angle, charge, lit, down, rescue, near: role === 'host' && near })),
-    ghosts: round.ghosts.filter(ghost => ghost.health > 0 && (role === 'ghost' || ghost.revealed))
-      .map(({ id, x, y, angle, health, revealed, cooldown }) => ({
-        id, x, y, angle, revealed, ...(role === 'ghost' && { health, cooldown }),
+    hunters: round.hunters.map(({ id, x, y, angle, charge, lit, down, rescue, near, dashTime, dashAngle, dashCooldown }) =>
+      ({ id, x, y, angle, charge, lit, down, rescue, near: role === 'host' && near,
+        dashing: dashTime > 0, dashAngle, ...(role === 'host' && { dashCooldown }) })),
+    ghosts: round.ghosts.filter(ghost => ghost.health > 0 && (role === 'ghost' || ghost.revealed || ghost.dashTime > 0))
+      .map(({ id, x, y, angle, health, revealed, cooldown, dashTime, dashAngle, dashCooldown }) => ({
+        id, x, y, angle, revealed, dashing: dashTime > 0, dashAngle,
+        ...(role === 'ghost' && { health, cooldown, dashCooldown }),
       })),
     batteries: round.batteries,
   };
