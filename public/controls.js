@@ -1,0 +1,181 @@
+export const HUNTER_COLORS = ['#7ce4bc', '#ffbc72', '#82b5ff', '#f694d7'];
+export const GHOST_COLORS = ['#bd9bff', '#ff8b9b'];
+
+const hunterKeys = [
+  ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF'],
+  ['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ShiftRight'],
+  ['KeyT', 'KeyG', 'KeyB', 'KeyH', 'KeyY'],
+  ['KeyI', 'KeyJ', 'KeyK', 'KeyL', 'KeyO'],
+];
+const ghostKeys = ['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'Space'];
+const ghostAlt = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'];
+
+export function createControls(container, template, role, index, changed) {
+  const keys = new Set();
+  const isHost = role === 'host';
+  const colors = isHost ? HUNTER_COLORS : [GHOST_COLORS[index]];
+
+  function read() {
+    return players.map(({ vector, pressed, layout, alternate, keyboardAction }) => {
+      const [up, left, down, right, action] = layout;
+      const isPressed = key => keys.has(key) || Boolean(alternate && keys.has(alternate[layout.indexOf(key)]));
+      const x = Number(isPressed(right)) - Number(isPressed(left));
+      const y = Number(isPressed(down)) - Number(isPressed(up));
+      const length = Math.max(1, Math.hypot(x, y));
+      return {
+        x: vector.x || vector.y ? vector.x : x / length,
+        y: vector.x || vector.y ? vector.y : y / length,
+        action: pressed || keyboardAction || isPressed(action),
+      };
+    });
+  }
+
+  function publish() {
+    const values = read();
+    players.forEach((player, id) => player.action.classList.toggle('active', values[id].action));
+    changed(values);
+  }
+
+  container.replaceChildren();
+  const players = colors.map((color, id) => {
+    const panel = template.content.firstElementChild.cloneNode(true);
+    const name = isHost ? 'Jäger ' + (id + 1) : 'Geist ' + (index + 1);
+    const actionName = isHost ? 'Licht' : 'Greifen';
+    panel.style.setProperty('--control', color);
+    panel.querySelector('.player-name').textContent = name;
+    panel.querySelector('.action-name').textContent = actionName;
+
+    const stick = panel.querySelector('.joystick');
+    const knob = stick.firstElementChild;
+    const action = panel.querySelector('.action');
+    action.setAttribute('aria-label', name + ' · ' + (isHost ? 'Taschenlampe halten' : 'Greifen'));
+    const meter = panel.querySelector('.meter');
+    meter.setAttribute('aria-valuenow', '100');
+    meter.setAttribute('aria-label', name + ' · ' + (isHost ? 'Akku' : 'Energie'));
+
+    const player = {
+      panel, meter, action, vector: { x: 0, y: 0 }, pressed: false, keyboardAction: false,
+      layout: isHost ? hunterKeys[id] : ghostKeys, alternate: isHost ? null : ghostAlt,
+    };
+    let stickPointer = null;
+    let actionPointer = null;
+
+    function updateStick(event) {
+      const bounds = stick.getBoundingClientRect();
+      const range = bounds.width * 0.39;
+      const x = (event.clientX - bounds.left - bounds.width / 2) / range;
+      const y = (event.clientY - bounds.top - bounds.height / 2) / range;
+      const length = Math.max(1, Math.hypot(x, y));
+      player.vector = { x: x / length, y: y / length };
+      knob.style.transform = 'translate(' + (player.vector.x * range * 0.72) + 'px,' + (player.vector.y * range * 0.72) + 'px)';
+      publish();
+    }
+
+    stick.addEventListener('pointerdown', event => {
+      if (stickPointer !== null || event.button !== 0) return;
+      event.preventDefault();
+      stickPointer = event.pointerId;
+      stick.setPointerCapture(stickPointer);
+      updateStick(event);
+    });
+    stick.addEventListener('pointermove', event => {
+      if (event.pointerId === stickPointer) updateStick(event);
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      stick.addEventListener(type, event => {
+        if (event.pointerId !== stickPointer) return;
+        stickPointer = null;
+        player.vector = { x: 0, y: 0 };
+        knob.style.transform = '';
+        publish();
+      });
+      action.addEventListener(type, event => {
+        if (event.pointerId !== actionPointer) return;
+        actionPointer = null;
+        player.pressed = false;
+        publish();
+      });
+    }
+    action.addEventListener('pointerdown', event => {
+      if (actionPointer !== null || event.button !== 0) return;
+      event.preventDefault();
+      actionPointer = event.pointerId;
+      action.setPointerCapture(actionPointer);
+      player.pressed = true;
+      publish();
+    });
+    for (const type of ['keydown', 'keyup']) {
+      action.addEventListener(type, event => {
+        if (!['Space', 'Enter'].includes(event.code)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        player.keyboardAction = type === 'keydown';
+        publish();
+      });
+    }
+
+    player.clear = () => {
+      if (stickPointer !== null && stick.hasPointerCapture(stickPointer)) stick.releasePointerCapture(stickPointer);
+      if (actionPointer !== null && action.hasPointerCapture(actionPointer)) action.releasePointerCapture(actionPointer);
+      stickPointer = null;
+      actionPointer = null;
+      player.vector = { x: 0, y: 0 };
+      player.pressed = false;
+      player.keyboardAction = false;
+      knob.style.transform = '';
+    };
+
+    player.label = panel.querySelector('.player-alert');
+    player.percent = panel.querySelector('.meter-text');
+    container.append(panel);
+    return player;
+  });
+
+  function onKey(event) {
+    if (event.type === 'keydown' && (event.target.closest('input, button, a') || event.metaKey || event.ctrlKey || event.altKey)) return;
+    if (!players.some(player => player.layout.includes(event.code) || player.alternate?.includes(event.code))) return;
+    event.preventDefault();
+    if (event.type === 'keydown') keys.add(event.code);
+    else keys.delete(event.code);
+    publish();
+  }
+
+  function reset() {
+    keys.clear();
+    players.forEach(player => player.clear());
+    publish();
+  }
+
+  window.addEventListener('keydown', onKey);
+  window.addEventListener('keyup', onKey);
+  window.addEventListener('blur', reset);
+  publish();
+
+  return {
+    reset,
+    update(state) {
+      players.forEach((player, id) => {
+        const actor = isHost ? state.hunters[id] : state.ghosts.find(ghost => ghost.id === index);
+        const value = Math.ceil(isHost ? actor?.charge ?? 0 : (actor?.health ?? 0) / (state.ghostCount === 2 ? 0.75 : 1));
+        const label = isHost
+          ? (actor?.down ? 'Am Boden' : actor?.near ? 'Geist nah' : '')
+          : (!actor ? 'Vertrieben' : actor.revealed ? 'Sichtbar' : actor.cooldown > 0 ? 'Abklingzeit' : '');
+        player.panel.classList.toggle('near', Boolean(isHost && actor?.near));
+        player.panel.classList.toggle('down', isHost ? Boolean(actor?.down) : !actor);
+        if (player.label.textContent !== label) player.label.textContent = label;
+        if (player.percent.textContent !== value + '%') {
+          player.percent.textContent = value + '%';
+          player.meter.setAttribute('aria-valuenow', value);
+          player.meter.firstElementChild.style.width = value + '%';
+        }
+      });
+    },
+    destroy() {
+      reset();
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKey);
+      window.removeEventListener('blur', reset);
+      container.replaceChildren();
+    },
+  };
+}

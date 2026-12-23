@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e1014">
+  <title>Nachtwache</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/client.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Nachtwache Start"><span class="brand-icon" aria-hidden="true"></span>NACHTWACHE</a>
+    <div class="top-actions">
+      <button id="sound" class="button subtle" type="button" hidden>Ton aktivieren</button>
+      <span id="connection" class="connection" role="status">Verbinde …</span>
+    </div>
+  </header>
+  <main>
+    <section id="landing" class="landing panel" hidden>
+      <div class="intro">
+        <h1>Nachtwache</h1>
+        <p>Vier Lichter. Bis zu zwei Geister. Haltet bis zum Morgen durch.</p>
+        <button id="create" class="button primary" type="button" disabled>Raum auf dem iPad erstellen <span aria-hidden="true">→</span></button>
+        <a class="button subtle" href="/geist">Als Geist beitreten</a>
+      </div>
+      <div class="halo" aria-hidden="true"><div class="halo-eye"></div></div>
+    </section>
+
+    <section id="join" class="join panel" hidden>
+      <h1>Als Geist beitreten</h1>
+      <p>Den Raumcode findest du auf dem iPad.</p>
+      <form id="join-form">
+        <label for="code">Raumcode</label>
+        <input id="code" name="code" type="text" maxlength="5" minlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+        <button id="join-button" class="button primary" type="submit" disabled>Raum betreten <span aria-hidden="true">→</span></button>
+      </form>
+    </section>
+
+    <section id="host-lobby" class="lobby" hidden>
+      <div class="panel lobby-main">
+        <h1>Spiel bereitmachen</h1>
+        <p>Die vier Jäger teilen sich das iPad. Jeder Geist spielt auf einem eigenen Handy.</p>
+        <fieldset id="ghost-count">
+          <legend>Geister pro Runde</legend>
+          <div class="segmented">
+            <label><input type="radio" name="ghost-count" value="1" checked><span>1 Geist</span></label>
+            <label><input type="radio" name="ghost-count" value="2"><span>2 Geister</span></label>
+          </div>
+        </fieldset>
+        <ol id="slots" class="slots" aria-label="Geisterplätze"></ol>
+        <button id="start" class="button primary" type="button" disabled>Runde starten <span aria-hidden="true">→</span></button>
+        <p class="rules">Geister mit der Taschenlampe vertreiben oder drei Minuten durchhalten. Leuchtet ausgeschaltete Jäger an, um ihnen aufzuhelfen.</p>
+      </div>
+      <div class="panel invite">
+        <h2>Handys verbinden</h2>
+        <p>Den QR-Code scannen oder den Raumcode eingeben.</p>
+        <div class="invite-qr"><img id="qr" alt="QR-Code zum Beitritt als Geist" width="172" height="172"></div>
+        <strong id="room-code" class="room-code"></strong>
+        <a id="invite-link" class="button subtle" href="/geist">Einladungslink öffnen</a>
+        <button id="copy" class="button subtle" type="button" hidden>Link kopieren</button>
+      </div>
+    </section>
+
+    <section id="ghost-lobby" class="join panel" hidden>
+      <h1 id="ghost-name">Geist</h1>
+      <p id="ghost-room"></p>
+      <p>Du siehst alle Figuren. Halte „Greifen“ in der Nähe eines Jägers. Taschenlampen machen dich sichtbar und schwächen dich.</p>
+      <button id="leave" class="button subtle" type="button">Raum verlassen</button>
+    </section>
+
+    <section id="game" class="game" hidden>
+      <header class="gamebar">
+        <div><span class="game-role" id="game-role"></span><span id="inline-code" class="inline-code"></span></div>
+        <time id="clock" aria-label="Verbleibende Spielzeit">3:00</time>
+        <button id="to-lobby" class="button subtle" type="button" hidden>Zur Lobby</button>
+      </header>
+      <div id="arena" class="arena">
+        <div id="board" class="board"><canvas id="canvas" aria-label="Spielfeld"></canvas></div>
+        <div id="controls" class="controls"></div>
+        <div id="round-overlay" class="round-overlay" hidden>
+          <div class="panel result">
+            <h2 id="result-title"></h2>
+            <p id="result-text"></p>
+            <button id="result-button" class="button primary" type="button" hidden>Zur Lobby</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <p id="notice" class="notice" role="alert" hidden></p>
+  </main>
+
+  <template id="control-template">
+    <article class="control">
+      <div class="control-title">
+        <span class="player-dot" aria-hidden="true"></span>
+        <strong class="player-name"></strong>
+        <span class="player-alert"></span>
+      </div>
+      <div class="meter-row">
+        <div class="meter" role="meter" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+        <span class="meter-text">100%</span>
+      </div>
+      <div class="control-buttons">
+        <div class="joystick" aria-hidden="true"><span class="stick-knob"></span></div>
+        <button class="action" type="button"><span class="action-symbol" aria-hidden="true"></span><span class="action-name"></span></button>
+      </div>
+    </article>
+  </template>
+</body>
+</html>

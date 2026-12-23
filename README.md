@@ -1,0 +1,28 @@
+# Nachtwache
+
+Ein asymmetrisches Browserspiel für vier Jäger an einem iPad und ein oder zwei Geister an eigenen Handys.
+
+## Spielen
+
+Auf einem Computer im selben WLAN Node.js 20 oder neuer installieren und im Projektordner starten:
+
+```sh
+npm ci
+npm start
+```
+
+Am iPad im Querformat `http://<LAN-IP-des-Computers>:3000` öffnen und einen Raum erstellen. In der Lobby ein oder zwei Geister auswählen. Die Handys treten über den QR-Code oder unter `/geist` mit dem Raumcode bei. Alle Geräte verwenden denselben Server. Bei einer unterbrochenen Verbindung pausiert die Runde, bis die fehlenden Geräte wieder verbunden sind.
+
+Die Jäger bewegen sich mit ihren farbigen Joysticks. Die Lichttaste leuchtet, solange sie gehalten wird und der Akku reicht. Nahe Geister lösen ein Blinksignal an der betreffenden Armatur und einen Warnton am iPad aus. Aufgesammelte Batterien laden 45 Prozentpunkte nach. Wer einen ausgeschalteten Jäger etwa eine Sekunde anleuchtet, hilft ihm wieder auf.
+
+Ein Geist sieht das ganze Feld, bleibt für Jäger im Dunkeln verborgen und kann Jäger aus kurzer Distanz mit „Greifen“ ausschalten. Licht macht Geister sichtbar, verlangsamt sie und schwächt sie. Die Jäger gewinnen, wenn sie alle Geister vertreiben oder drei Minuten überstehen. Die Geister gewinnen, wenn alle Jäger ausgeschaltet sind.
+
+## Karte, Figuren und Ton
+
+- **Kollision.** [map.json](map.json) enthält die Größe der Spielwelt und ihre Wände. Der aktuelle Stand enthält nur die Grenzen der Testfläche. Für rechteckige Kollisionen wird jedes Hindernis als `{"x": 4, "y": 2, "w": 1, "h": 5}` eingetragen. Der Ursprung liegt links oben. Bewegung, Sicht, Taschenlampen, Startplätze und Batterie-Spawns nutzen dieselbe Karte. Nach einer Änderung den Server neu starten.
+- **Figuren.** Bilddateien in `public/assets/` ablegen und die URLs für die vier Jäger und zwei Geister in [config.js](public/assets/config.js) eintragen. `null` zeigt die geometrischen Platzhalter.
+- **Warnton.** Für einen eigenen Ton die Audiodatei in `public/assets/` ablegen und die URL als `warningSound` eintragen. Bis dahin verwendet das iPad zwei kurze Web-Audio-Töne.
+
+## Tests
+
+`npm test` prüft die Spielregeln einschließlich Kollision, Sichtbarkeit, Licht, Rettung und Batterien. Der Server simuliert mit 60 Schritten pro Sekunde und sendet ungefähr 20 Zustände pro Sekunde per WebSocket. Die Browser zeichnen Zwischenpositionen zwischen den Zuständen.
