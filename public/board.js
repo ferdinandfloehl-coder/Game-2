@@ -13,37 +13,95 @@ function images(sources) {
 
 const portraits = { hunter: images(assets.hunters), ghost: images(assets.ghosts) };
 const [mapArt] = images([assets.mapArt]);
-const BEAM_ANGLE = Math.PI / 7;
-
-function drawLight(ctx, hunter, color, obstacles) {
-  const { x, y, angle } = hunter;
-  const radius = 6;
-  ctx.beginPath();
-  ctx.moveTo(x, y);
-  for (let ray = 0; ray <= 26; ray++) {
-    const heading = angle - BEAM_ANGLE + (ray / 26) * BEAM_ANGLE * 2;
+function visibleSector(obstacles, x, y, angle, spread, radius, count) {
+  const shape = new Path2D();
+  shape.moveTo(x, y);
+  for (let ray = 0; ray <= count; ray++) {
+    const heading = angle - spread / 2 + (ray / count) * spread;
     const dx = Math.cos(heading);
     const dy = Math.sin(heading);
     let extent = radius;
-    for (const wall of obstacles) {
-      const tx = dx ? [(wall.x - x) / dx, (wall.x + wall.w - x) / dx] : (x >= wall.x && x <= wall.x + wall.w ? [-Infinity, Infinity] : [Infinity, Infinity]);
-      const ty = dy ? [(wall.y - y) / dy, (wall.y + wall.h - y) / dy] : (y >= wall.y && y <= wall.y + wall.h ? [-Infinity, Infinity] : [Infinity, Infinity]);
-      const start = Math.max(0, Math.min(...tx), Math.min(...ty));
-      const end = Math.min(Math.max(...tx), Math.max(...ty));
-      if (start <= end) extent = Math.min(extent, start);
+    for (const obstacle of obstacles) {
+      let entryX = -Infinity;
+      let exitX = Infinity;
+      if (dx) {
+        const first = (obstacle.x - x) / dx;
+        const second = (obstacle.x + obstacle.w - x) / dx;
+        entryX = Math.min(first, second);
+        exitX = Math.max(first, second);
+      } else if (x < obstacle.x || x > obstacle.x + obstacle.w) {
+        continue;
+      }
+
+      let entryY = -Infinity;
+      let exitY = Infinity;
+      if (dy) {
+        const first = (obstacle.y - y) / dy;
+        const second = (obstacle.y + obstacle.h - y) / dy;
+        entryY = Math.min(first, second);
+        exitY = Math.max(first, second);
+      } else if (y < obstacle.y || y > obstacle.y + obstacle.h) {
+        continue;
+      }
+
+      const entry = Math.max(0, entryX, entryY);
+      if (entry <= Math.min(exitX, exitY)) extent = Math.min(extent, entry);
     }
-    ctx.lineTo(x + dx * extent, y + dy * extent);
+    shape.lineTo(x + dx * extent, y + dy * extent);
   }
-  ctx.closePath();
+  shape.closePath();
+  return shape;
+}
+
+function drawLight(ctx, hunter, color, shape, radius) {
+  const { x, y } = hunter;
   const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
   gradient.addColorStop(0, color + 'b8');
   gradient.addColorStop(.38, color + '59');
   gradient.addColorStop(1, color + '1a');
   ctx.fillStyle = gradient;
-  ctx.fill();
+  ctx.fill(shape);
   ctx.strokeStyle = color + '43';
   ctx.lineWidth = .045;
+  ctx.stroke(shape);
+}
+
+function drawFog(ctx, map, hunters, beams, obstacles, world, flash) {
+  const opacity = .98 * (1 - flash);
+  if (!opacity) return;
+  ctx.fillStyle = 'rgba(3, 5, 11, ' + opacity + ')';
+  ctx.fillRect(0, 0, map.width, map.height);
+  ctx.globalCompositeOperation = 'destination-out';
+  for (const hunter of hunters) {
+    if (hunter.down) continue;
+    const gradient = ctx.createRadialGradient(hunter.x, hunter.y, 0, hunter.x, hunter.y, world.viewRange);
+    gradient.addColorStop(0, '#000');
+    gradient.addColorStop(.55, '#000e');
+    gradient.addColorStop(.90, '#0008');
+    gradient.addColorStop(1, '#0000');
+    ctx.fillStyle = gradient;
+    ctx.fill(visibleSector(obstacles, hunter.x, hunter.y, 0, Math.PI * 2, world.viewRange, 52));
+  }
+  ctx.fillStyle = '#000';
+  for (const beam of beams) ctx.fill(beam.shape);
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+function drawWarningRings(ctx, ghost, world) {
+  if (!ghost) return;
+  ctx.save();
+  ctx.strokeStyle = '#d9c7ffbf';
+  ctx.lineWidth = .075;
+  ctx.setLineDash([.22, .17]);
+  ctx.beginPath();
+  ctx.arc(ghost.x, ghost.y, world.alertFar, 0, Math.PI * 2);
   ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.strokeStyle = '#ffd483';
+  ctx.beginPath();
+  ctx.arc(ghost.x, ghost.y, world.alertNear, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
 }
 
 function drawDash(ctx, actor, color) {
@@ -247,13 +305,15 @@ function fitMap(map, area, cards) {
   return lower;
 }
 
-export function createBoard(canvas, map, role, localId, { controlContainer, onFrame } = {}) {
+export function createBoard(canvas, map, role, localId, { controlContainer, onFrame, world }) {
   const board = canvas.parentElement;
   const floorCanvas = board.querySelector('#floor');
   const ctx = canvas.getContext('2d');
   const floorContext = floorCanvas.getContext('2d');
   const shape = outlineFor(map);
   const obstacles = [...map.walls, ...cornerObstacles(map)];
+  const reducedFlash = matchMedia('(prefers-reduced-motion: reduce)');
+  const beamAngle = world.beamWidth * Math.PI / 180;
   let frame = 0;
   const snapshots = [];
   let field = null;
@@ -327,7 +387,8 @@ export function createBoard(canvas, map, role, localId, { controlContainer, onFr
     const hunters = later.state.hunters.map(hunter => interpolate(earlier.state.hunters[hunter.id], hunter, ratio));
     const ghosts = later.state.ghosts.map(ghost => interpolate(earlier.state.ghosts.find(actor => actor.id === ghost.id), ghost, ratio));
     const batteries = later.state.batteries;
-    if (rendered && sameActors(rendered.hunters, hunters) && sameActors(rendered.ghosts, ghosts) &&
+    const flash = (later.state.flash ?? 0) * (reducedFlash.matches ? .55 : 1);
+    if (rendered && rendered.flash === flash && sameActors(rendered.hunters, hunters) && sameActors(rendered.ghosts, ghosts) &&
         rendered.batteries.length === batteries.length &&
         rendered.batteries.every((battery, index) => battery.id === batteries[index].id)) return;
 
@@ -336,14 +397,24 @@ export function createBoard(canvas, map, role, localId, { controlContainer, onFr
     ctx.setTransform(canvas.width / map.width, 0, 0, canvas.height / map.height, 0, 0);
     ctx.save();
     ctx.clip(shape);
-    for (const hunter of hunters) {
-      if (hunter.lit) drawLight(ctx, hunter, HUNTER_COLORS[hunter.id], obstacles);
+    const beams = hunters.filter(hunter => hunter.lit).map(hunter => ({
+      hunter,
+      shape: visibleSector(obstacles, hunter.x, hunter.y, hunter.angle, beamAngle, world.beamRange, 32),
+    }));
+    if (role === 'host') drawFog(ctx, map, hunters, beams, obstacles, world, flash);
+    if (flash > 0) {
+      ctx.fillStyle = 'rgba(187, 211, 255, ' + (flash * .18) + ')';
+      ctx.fillRect(0, 0, map.width, map.height);
     }
+    for (const { hunter, shape: beam } of beams) {
+      drawLight(ctx, hunter, HUNTER_COLORS[hunter.id], beam, world.beamRange);
+    }
+    if (role === 'ghost') drawWarningRings(ctx, ghosts.find(ghost => ghost.id === localId), world);
     for (const battery of batteries) drawBattery(ctx, battery);
     for (const hunter of hunters) drawActor(ctx, hunter, 'hunter', HUNTER_COLORS[hunter.id], false);
     for (const ghost of ghosts) drawActor(ctx, ghost, 'ghost', GHOST_COLORS[ghost.id], role === 'ghost' && localId === ghost.id);
     ctx.restore();
-    rendered = { hunters, ghosts, batteries };
+    rendered = { hunters, ghosts, batteries, flash };
   }
 
   const observer = new ResizeObserver(resize);

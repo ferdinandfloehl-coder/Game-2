@@ -159,6 +159,8 @@ test('Dash modes grant the boost to the configured team and briefly reveal dashi
   const ghostInputs = [{ ...emptyInput(), dash: true }];
 
   const ghostOnly = createRound(open, 1, Math.random, undefined, 'ghosts');
+  assert.deepEqual(roundView(ghostOnly, 'host').ghosts, []);
+  Object.assign(ghostOnly.ghosts[0], { x: ghostOnly.hunters[0].x + 2, y: ghostOnly.hunters[0].y });
   tickRound(ghostOnly, open, inputs, ghostInputs, step);
   assert.equal(ghostOnly.hunters[0].dashTime, 0);
   assert.ok(ghostOnly.ghosts[0].dashTime > 0);
@@ -170,4 +172,79 @@ test('Dash modes grant the boost to the configured team and briefly reveal dashi
   tickRound(off, open, inputs, ghostInputs, step);
   assert.equal(off.hunters[0].dashCooldown, 0);
   assert.equal(off.ghosts[0].dashCooldown, 0);
+});
+
+test('Warning levels use distinct configured distances and stay on the iPad', () => {
+  const round = createRound(open, 1, Math.random, undefined, 'off', { alertNear: 2, alertFar: 6 });
+  const hunter = round.hunters[0];
+  const [ghost] = round.ghosts;
+  Object.assign(hunter, { x: 7, y: 10, angle: 0 });
+  for (const [gap, expected] of [[7, 0], [4, 1], [1.8, 2]]) {
+    Object.assign(ghost, { x: hunter.x + gap, y: hunter.y });
+    tickRound(round, open, noHunters(), idle(), step);
+    assert.equal(roundView(round, 'host').hunters[0].warning, expected);
+    assert.equal(roundView(round, 'ghost').hunters[0].warning, 0);
+  }
+  const normalized = createRound(open, 1, Math.random, undefined, 'off', { alertNear: 8, alertFar: 5 });
+  assert.equal(normalized.world.alertFar, 8.5);
+});
+
+test('Configured light width, reach and drain apply only while the torch is held', () => {
+  const round = createRound(open, 1, Math.random, undefined, 'off', { beamRange: 4, beamWidth: 24, beamDrain: 10 });
+  const hunter = round.hunters[0];
+  const [ghost] = round.ghosts;
+  const inputs = noHunters();
+  Object.assign(hunter, { x: 6, y: 10, angle: 0 });
+  Object.assign(ghost, { x: 9, y: 10 });
+  tickRound(round, open, inputs, idle(), step);
+  assert.equal(ghost.health, 100);
+  assert.equal(hunter.charge, 100);
+
+  inputs[0].action = true;
+  Object.assign(ghost, { x: 11, y: 10 });
+  tickRound(round, open, inputs, idle(), step);
+  assert.equal(ghost.health, 100);
+  Object.assign(ghost, { x: 9, y: 11 });
+  tickRound(round, open, inputs, idle(), step);
+  assert.equal(ghost.health, 100);
+
+  Object.assign(ghost, { x: 9, y: 10 });
+  tickRound(round, open, inputs, idle(), step);
+  assert.ok(ghost.health < 100);
+  assert.ok(Math.abs(hunter.charge - (100 - 30 * step)) < 1e-8);
+});
+
+test('Lightning briefly reveals ghosts and distant batteries without doing damage', () => {
+  const round = createRound(open, 1, () => .5, undefined, 'all',
+    { lightningEvery: 15, lightningDuration: .4, viewRange: 2 });
+  const farBattery = { id: 1, x: 15, y: 9 };
+  const closeBattery = { id: 2, x: round.hunters[0].x + .5, y: round.hunters[0].y };
+  round.batteries = [farBattery, closeBattery];
+  assert.equal(roundView(round, 'host').ghosts.length, 0);
+  assert.deepEqual(roundView(round, 'host').batteries, [closeBattery]);
+
+  round.nextFlash = 0;
+  tickRound(round, open, noHunters(), idle(), step, () => .5);
+  assert.equal(roundView(round, 'host').flash, 1);
+  assert.equal(roundView(round, 'host').ghosts.length, 1);
+  assert.equal(roundView(round, 'host').batteries.length, 2);
+  assert.equal(round.ghosts[0].health, 100);
+  assert.equal(round.ghosts[0].revealed, false);
+  assert.equal(round.nextFlash, 15);
+  for (let frame = 0; frame < 25; frame++) tickRound(round, open, noHunters(), idle(), step);
+  assert.equal(roundView(round, 'host').flash, 0);
+  assert.equal(roundView(round, 'host').ghosts.length, 0);
+  assert.deepEqual(roundView(round, 'host').batteries, [closeBattery]);
+  assert.equal(roundView(round, 'ghost').batteries.length, 2);
+});
+
+test('The ghost gets a grab cue only in valid reach and cooldown uses room settings', () => {
+  const round = createRound(open, 1, Math.random, undefined, 'all', { grabRange: 1.8, grabCooldown: 4 });
+  Object.assign(round.hunters[0], { x: 8, y: 10, protection: 0 });
+  Object.assign(round.ghosts[0], { x: 9.5, y: 10 });
+  assert.equal(roundView(round, 'ghost').ghosts[0].canGrab, true);
+  tickRound(round, open, noHunters(), [{ ...emptyInput(), action: true }], step);
+  assert.equal(round.hunters[0].down, true);
+  assert.equal(round.ghosts[0].cooldown, 4);
+  assert.equal(roundView(round, 'ghost').ghosts[0].canGrab, false);
 });

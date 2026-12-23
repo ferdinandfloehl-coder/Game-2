@@ -2,7 +2,9 @@ import { assets } from './assets/config.js';
 import { createBoard } from './board.js';
 import { createControls } from './controls.js';
 import { createDiagnostics } from './diagnostics.js';
-import { DASH_MODES, DEFAULT_DASH_MODE, MOVEMENT_SETTINGS, normalizeMovement } from './movement.js';
+import { DASH_MODES, DEFAULT_DASH_MODE, normalizeMovement } from './movement.js';
+import { createSettingsPanel } from './settings-panel.js';
+import { normalizeWorldSettings } from './world-settings.js';
 
 const $ = id => document.getElementById(id);
 const role = location.pathname === '/geist' ? 'ghost' : 'host';
@@ -24,21 +26,25 @@ let controls;
 let inputs = [];
 let lastInput = '';
 let nextWarning = 0;
+let lastWarning = 0;
 let noticeTimer;
 let audioContext;
 let soundOn = false;
 const sound = assets.warningSound ? new Audio(assets.warningSound) : null;
 const movementKey = 'nachtwache:movement';
 let savedMovement;
+let savedWorld;
 let dashMode = DEFAULT_DASH_MODE;
 try {
   savedMovement = JSON.parse(localStorage.getItem(movementKey));
+  savedWorld = JSON.parse(localStorage.getItem('nachtwache:world'));
   const savedDashMode = localStorage.getItem('nachtwache:dash-mode');
   if (DASH_MODES.includes(savedDashMode)) dashMode = savedDashMode;
 } catch {
   savedMovement = null;
 }
 let movement = normalizeMovement(savedMovement);
+let world = normalizeWorldSettings(savedWorld);
 let lastRoomPhase;
 let lastPause;
 const diagnosticButton = $('open-diagnostics');
@@ -47,6 +53,7 @@ const diagnostics = createDiagnostics(send, () => ({
   phase: !joined && room ? 'reconnecting' : (room?.paused ? 'paused' : room?.phase ?? 'menu'),
   ghostCount: room?.ghostCount,
   movement: room?.movement,
+  world: room?.world,
   dashMode: room?.dashMode,
   field: board?.size(),
 }));
@@ -54,6 +61,7 @@ const diagnostics = createDiagnostics(send, () => ({
 const screens = ['landing', 'join', 'host-lobby', 'ghost-lobby', 'game'];
 function show(id) {
   for (const screen of screens) $(screen).hidden = screen !== id;
+  if (id !== 'host-lobby' && settingsPanel.open) settingsPanel.close();
   const playing = id === 'game';
   document.body.classList.toggle('in-game', playing);
   const target = $(playing ? 'game-tools' : 'top-actions');
@@ -79,6 +87,7 @@ function resetGame() {
   inputs = [];
   lastInput = '';
   nextWarning = 0;
+  lastWarning = 0;
 }
 
 function clearSession() {
@@ -178,9 +187,9 @@ function renderLobby() {
   resetGame();
   if (role === 'host') {
     show('host-lobby');
-    drawMovement(room.movement);
+    movement = normalizeMovement(room.movement);
+    world = normalizeWorldSettings(room.world);
     dashMode = room.dashMode ?? DEFAULT_DASH_MODE;
-    $('dash-mode').value = dashMode;
     document.querySelectorAll('input[name="ghost-count"]').forEach(input => {
       input.checked = Number(input.value) === room.ghostCount;
     });
@@ -251,7 +260,7 @@ function renderRoom() {
       },
     });
     board = createBoard($('canvas'), map, role, localId, {
-      controlContainer: $('controls'), onFrame: diagnostics.frame,
+      controlContainer: $('controls'), onFrame: diagnostics.frame, world: normalizeWorldSettings(room.world),
     });
   }
   if (room.paused) {
@@ -275,11 +284,15 @@ function renderState(state) {
       : (seconds === 0 ? 'Das Jägerteam hat bis zum Morgen durchgehalten.' : 'Alle Geister wurden vertrieben.');
     overlay(title, reason, role === 'host');
   } else if (role === 'host' && !room.paused) {
-    const nearby = state.hunters.filter(hunter => hunter.near);
-    if (!nearby.length) nextWarning = 0;
-    else if (performance.now() > nextWarning) {
-      playWarning(nearby[0].id);
-      nextWarning = performance.now() + 1050;
+    const nearby = state.hunters.reduce((closest, hunter) =>
+      hunter.warning > (closest?.warning ?? 0) ? hunter : closest, null);
+    if (!nearby) {
+      nextWarning = 0;
+      lastWarning = 0;
+    } else if (nearby.warning > lastWarning || performance.now() > nextWarning) {
+      playWarning(nearby.id, nearby.warning);
+      lastWarning = nearby.warning;
+      nextWarning = performance.now() + (lastWarning === 2 ? 520 : 1200);
     }
   }
 }
@@ -309,10 +322,11 @@ async function setAudio(on, silent = false) {
   $('sound').setAttribute('aria-pressed', String(soundOn));
 }
 
-function playWarning(player) {
+function playWarning(player, warning) {
   if (!soundOn) return;
   if (sound) {
     sound.currentTime = 0;
+    sound.volume = warning === 2 ? 1 : .55;
     sound.play().catch(() => {});
     return;
   }
@@ -325,9 +339,10 @@ function playWarning(player) {
     const tone = audioContext.createOscillator();
     const volume = audioContext.createGain();
     tone.type = 'sine';
-    tone.frequency.setValueAtTime(offset ? 420 : 330, time + offset);
+    const pitch = offset ? 420 : 330;
+    tone.frequency.setValueAtTime(warning === 2 ? pitch * 1.15 : pitch, time + offset);
     volume.gain.setValueAtTime(0.001, time + offset);
-    volume.gain.exponentialRampToValueAtTime(.17, time + offset + .018);
+    volume.gain.exponentialRampToValueAtTime(warning === 2 ? .18 : .08, time + offset + .018);
     volume.gain.exponentialRampToValueAtTime(.001, time + offset + .10);
     tone.connect(volume).connect(pan);
     tone.start(time + offset);
@@ -336,53 +351,22 @@ function playWarning(player) {
   }
 }
 
-const movementFields = new Map();
-const format = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
-for (const [name, rule] of Object.entries(MOVEMENT_SETTINGS)) {
-  const field = document.createElement('div');
-  field.className = 'movement-field';
-  const label = document.createElement('label');
-  const input = document.createElement('input');
-  const output = document.createElement('output');
-  input.id = 'movement-' + name;
-  input.type = 'range';
-  input.min = rule.min;
-  input.max = rule.max;
-  input.step = rule.step;
-  label.htmlFor = input.id;
-  label.textContent = rule.label;
-  output.setAttribute('for', input.id);
-  input.addEventListener('input', () => drawMovement({ ...movement, [name]: input.valueAsNumber }));
-  input.addEventListener('change', saveMovement);
-  field.append(label, output, input);
-  $('movement-fields').append(field);
-  movementFields.set(name, { input, output });
-}
-
-function drawMovement(settings) {
-  movement = normalizeMovement(settings);
-  for (const [name, { input, output }] of movementFields) {
-    input.value = movement[name];
-    const value = format.format(movement[name]) + ' ' + MOVEMENT_SETTINGS[name].unit;
-    output.textContent = value;
-    input.setAttribute('aria-valuetext', value);
-  }
-}
-
-function saveMovement() {
-  try {
-    localStorage.setItem(movementKey, JSON.stringify(movement));
-  } catch {
-    // The room still retains its current settings when local storage is unavailable.
-  }
-  send({ type: 'movement', movement });
-}
-
-drawMovement(movement);
-$('reset-movement').addEventListener('click', () => {
-  drawMovement();
-  saveMovement();
-});
+const settingsPanel = createSettingsPanel(
+  () => ({ movement, world, dashMode }),
+  settings => {
+    if (!joined || room?.phase !== 'lobby') return false;
+    ({ movement, world, dashMode } = settings);
+    try {
+      localStorage.setItem(movementKey, JSON.stringify(movement));
+      localStorage.setItem('nachtwache:world', JSON.stringify(world));
+      localStorage.setItem('nachtwache:dash-mode', dashMode);
+    } catch {
+      // The room still retains its current settings when local storage is unavailable.
+    }
+    send({ type: 'settings', ...settings });
+    return true;
+  },
+);
 
 $('code').value = requestedCode;
 $('sound').hidden = role !== 'host';
@@ -390,22 +374,13 @@ $('sound').setAttribute('aria-pressed', 'false');
 $('sound').addEventListener('click', () => setAudio(!soundOn));
 $('create').addEventListener('click', () => {
   setAudio(true, true);
-  send({ type: 'create', movement, dashMode });
+  send({ type: 'create', movement, world, dashMode });
 });
 $('join-form').addEventListener('submit', event => {
   event.preventDefault();
   joinAsGuest($('code').value.trim().toUpperCase());
 });
 $('ghost-count').addEventListener('change', event => send({ type: 'setup', count: Number(event.target.value) }));
-$('dash-mode').addEventListener('change', event => {
-  dashMode = event.target.value;
-  try {
-    localStorage.setItem('nachtwache:dash-mode', dashMode);
-  } catch {
-    // The room still retains its current settings when local storage is unavailable.
-  }
-  send({ type: 'dash-mode', mode: dashMode });
-});
 $('start').addEventListener('click', () => {
   if (soundOn && audioContext?.state === 'suspended') audioContext.resume().catch(() => {});
   send({ type: 'start' });

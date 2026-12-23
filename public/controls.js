@@ -45,6 +45,7 @@ export function createControls(container, template, role, index, changed, { dash
     panel.style.setProperty('--control', color);
     panel.querySelector('.player-name').textContent = name;
     panel.querySelector('.action-name').textContent = actionName;
+    panel.querySelector('.range-legend').hidden = isHost;
 
     const stick = panel.querySelector('.joystick');
     const knob = stick.firstElementChild;
@@ -52,9 +53,11 @@ export function createControls(container, template, role, index, changed, { dash
     action.setAttribute('aria-label', name + ' · ' + (isHost ? 'Taschenlampe halten' : 'Greifen'));
     const dash = panel.querySelector('.dash');
     const dashValue = dash.querySelector('.dash-value');
+    const dashName = isHost ? 'Dash' : 'Sprint';
+    dashValue.textContent = dashName;
     dash.hidden = !dashEnabled;
     panel.classList.toggle('has-dash', dashEnabled);
-    dash.setAttribute('aria-label', name + ' · Dash');
+    dash.setAttribute('aria-label', name + ' · ' + dashName);
     const dashKey = isHost ? hunterDash[id] : 'ShiftLeft';
     dash.setAttribute('aria-keyshortcuts', dashKey.startsWith('Key') ? dashKey.slice(3) : (isHost ? '/' : 'Shift'));
     const meter = panel.querySelector('.meter');
@@ -62,7 +65,7 @@ export function createControls(container, template, role, index, changed, { dash
     meter.setAttribute('aria-label', name + ' · ' + (isHost ? 'Akku' : 'Energie'));
 
     const player = {
-      panel, meter, action, dash, dashValue, dashKey, vector: { x: 0, y: 0 }, pressed: false, keyboardAction: false,
+      panel, meter, action, dash, dashValue, dashName, dashKey, vector: { x: 0, y: 0 }, pressed: false, keyboardAction: false,
       layout: isHost ? hunterKeys[id] : ghostKeys, alternate: isHost ? null : ghostAlt,
     };
     let stickPointer = null;
@@ -183,16 +186,20 @@ export function createControls(container, template, role, index, changed, { dash
       players.forEach((player, id) => {
         const actor = isHost ? state.hunters[id] : state.ghosts.find(ghost => ghost.id === index);
         const value = Math.ceil(isHost ? actor?.charge ?? 0 : (actor?.health ?? 0) / (state.ghostCount === 2 ? 0.75 : 1));
+        const level = actor?.warning ?? 0;
         const label = isHost
-          ? (actor?.down ? 'Am Boden' : actor?.near ? 'Geist nah' : '')
-          : (!actor ? 'Vertrieben' : actor.revealed || actor.dashing ? 'Sichtbar' : actor.cooldown > 0 ? 'Abklingzeit' : '');
-        player.panel.classList.toggle('near', Boolean(isHost && actor?.near));
+          ? (actor?.down ? 'Am Boden' : level === 2 ? 'Alarm' : level === 1 ? 'Geist nah' : '')
+          : (!actor ? 'Vertrieben' : actor.revealed || state.flash > 0 ? 'Sichtbar' :
+            actor.dashing ? 'Sprint' : actor.canGrab ? 'In Griffweite' : actor.cooldown > 0 ? 'Griff lädt' : '');
+        player.panel.classList.toggle('warning', isHost && level > 0);
+        player.panel.classList.toggle('near', isHost && level === 2);
+        player.action.classList.toggle('ready', Boolean(!isHost && actor?.canGrab));
         player.panel.classList.toggle('down', isHost ? Boolean(actor?.down) : !actor);
         if (player.label.textContent !== label) player.label.textContent = label;
         if (dashEnabled) {
           const wait = actor?.dashCooldown ?? 0;
           const ready = Boolean(actor && !actor.down && wait === 0);
-          const text = wait > 0 ? (Math.ceil(wait * 10) / 10).toFixed(1).replace('.', ',') + ' s' : 'Dash';
+          const text = wait > 0 ? (Math.ceil(wait * 10) / 10).toFixed(1).replace('.', ',') + ' s' : player.dashName;
           if (player.dashValue.textContent !== text) player.dashValue.textContent = text;
           if (player.dash.getAttribute('aria-disabled') !== String(!ready)) player.dash.setAttribute('aria-disabled', String(!ready));
           player.dash.classList.toggle('active', Boolean(actor?.dashing));

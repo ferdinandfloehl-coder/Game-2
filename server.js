@@ -6,6 +6,7 @@ import { performance } from 'node:perf_hooks';
 import { WebSocket, WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
 import { DASH_MODES, DEFAULT_DASH_MODE, normalizeMovement } from './public/movement.js';
+import { normalizeWorldSettings } from './public/world-settings.js';
 import { createRound, emptyInput, HUNTER_COUNT, loadMap, roundView, sanitizeInput, tickRound } from './game.js';
 
 const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -23,6 +24,8 @@ const files = new Map([
   ['/board.js', ['board.js', 'text/javascript; charset=utf-8']],
   ['/arena-shape.js', ['arena-shape.js', 'text/javascript; charset=utf-8']],
   ['/movement.js', ['movement.js', 'text/javascript; charset=utf-8']],
+  ['/world-settings.js', ['world-settings.js', 'text/javascript; charset=utf-8']],
+  ['/settings-panel.js', ['settings-panel.js', 'text/javascript; charset=utf-8']],
   ['/diagnostics.js', ['diagnostics.js', 'text/javascript; charset=utf-8']],
   ['/assets/config.js', ['assets/config.js', 'text/javascript; charset=utf-8']],
 ]);
@@ -101,6 +104,7 @@ export async function makeServer({ map } = {}) {
       code: room.code,
       ghostCount: room.ghostCount,
       movement: room.movement,
+      world: room.world,
       dashMode: room.dashMode,
       ghosts: room.ghosts.map(slot => Boolean(slot?.socket)),
       host: Boolean(room.host.socket),
@@ -161,6 +165,7 @@ export async function makeServer({ map } = {}) {
       const room = {
         code, host: clientSlot(), ghosts: [null], ghostCount: 1, round: null,
         movement: normalizeMovement(message.movement),
+        world: normalizeWorldSettings(message.world),
         dashMode: DASH_MODES.includes(message.dashMode) ? message.dashMode : DEFAULT_DASH_MODE,
         lastActive: Date.now(),
       };
@@ -235,14 +240,13 @@ export async function makeServer({ map } = {}) {
         room.ghostCount = message.count;
         room.ghosts = Array.from({ length: message.count }, (_, index) => room.ghosts[index] ?? null);
         announce(room);
-      } else if (message.type === 'movement' && !room.round) {
+      } else if (message.type === 'settings' && !room.round) {
         room.movement = normalizeMovement(message.movement);
-        announce(room);
-      } else if (message.type === 'dash-mode' && !room.round && DASH_MODES.includes(message.mode)) {
-        room.dashMode = message.mode;
+        room.world = normalizeWorldSettings(message.world);
+        if (DASH_MODES.includes(message.dashMode)) room.dashMode = message.dashMode;
         announce(room);
       } else if (message.type === 'start' && (!room.round || room.round.winner) && ready(room)) {
-        room.round = createRound(map, room.ghostCount, Math.random, room.movement, room.dashMode);
+        room.round = createRound(map, room.ghostCount, Math.random, room.movement, room.dashMode, room.world);
         for (const player of [room.host, ...room.ghosts.filter(Boolean)]) {
           player.inputs = [];
           player.dashes.clear();

@@ -25,7 +25,9 @@ Ein Geist sieht das ganze Feld, bleibt für Jäger im Dunkeln verborgen und kann
 
 ## Tempo und Diagnose
 
-Unter **Tempo einstellen** legt das iPad vor der Runde fest, wie schnell die Figuren laufen, im Licht laufen und sich drehen. Das Tempo gilt für alle Geräte im Raum. **Dash** schaltet den kurzen Sprint für alle Figuren, nur für Geister oder ganz aus. Beim Dash wird ein Geist auf dem iPad kurz sichtbar. Die Dash-Taste zeigt die Wartezeit bis zum nächsten Sprint.
+Öffne in der iPad-Lobby **Spieleinstellungen**, um Lauf- und Schwenktempo, Reichweite und Breite des Lichtkegels, Akkuverbrauch, Sicht im Dunkeln, Blitzintervall und Blitzdauer sowie Dash, Griffweite und Warnkreise einzustellen. Mit **Für die nächste Runde übernehmen** gelten die Werte für den ganzen Raum.
+
+Die Jäger sehen im Dunkeln einen kleinen Bereich um ihre Figuren. Lichtkegel erweitern die Sicht. Gewitterblitze zeigen die Karte, Batterien und Geister vorübergehend. Der Geister-Bildschirm zeigt den äußeren Warnkreis gestrichelt und den inneren Alarmkreis durchgezogen. Die betroffene Armatur leuchtet am größeren Abstand sanft und blinkt am kleineren Abstand kräftig. Das iPad spielt dazu zwei unterschiedlich deutliche Tonsignale. Der Geist kann sprinten und sieht „In Griffweite“, sobald er zupacken kann.
 
 **Diagnose** zeigt während der Runde Bildrate, Bildabstände, WebSocket-Rundlaufzeit, eingehende Spielzustände und den Servertakt. Bei Rucklern den Bericht kopieren oder als JSON laden. Er enthält Messwerte und Verbindungsereignisse der letzten Runde, aber keine Einladungslinks oder Anmeldedaten.
 

@@ -18,4 +18,3 @@ export function normalizeMovement(settings) {
 
 export const DASH_MODES = Object.freeze(['off', 'ghosts', 'all']);
 export const DEFAULT_DASH_MODE = 'all';
-export const DASH_COOLDOWN = 3.2;
