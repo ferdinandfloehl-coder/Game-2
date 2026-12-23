@@ -4,6 +4,12 @@ Ein asymmetrisches Browserspiel für vier Jäger an einem iPad und ein oder zwei
 
 ## Spielen
 
+### Auf iPad und iPhone testen
+
+[Spielserver auf Render starten](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2Fferdinandfloehl-coder%2FGame-2). Melde dich dafür bei Render an und erstelle den Dienst im kostenlosen Tarif. Sobald er läuft, öffne seine `onrender.com`-Adresse in Safari auf dem iPad. Erstelle dort einen Raum und scanne den QR-Code mit der Kamera am iPhone. Tippe am iPad auf **Runde starten**, sobald der Geist verbunden ist.
+
+### Im eigenen WLAN hosten
+
 Auf einem Computer im selben WLAN Node.js 20 oder neuer installieren und im Projektordner starten:
 
 ```sh
