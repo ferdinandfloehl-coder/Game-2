@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, Vibration, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
 import { useKeepAwake } from 'expo-keep-awake';
 import { StatusBar } from 'expo-status-bar';
-import { pairFromFields, pairFromQR, PLAYERS } from './pairing';
+import { pairFromFields, pairFromLaunch, pairFromQR, PLAYERS } from './pairing';
 import { useCompanion } from './useCompanion';
 import { playWarningPattern, warningPattern } from './vibration-pattern';
 
@@ -47,10 +48,10 @@ export default function App() {
 }
 
 function Companion() {
-  const [player, setPlayer] = useState(0);
-  const [code, setCode] = useState('');
+  const [pairing, setPairing] = useState(() => pairFromLaunch(Constants.expoConfig?.extra?.hapticPair));
+  const [player, setPlayer] = useState(pairing?.player ?? 0);
+  const [code, setCode] = useState(pairing?.code ?? '');
   const [pin, setPin] = useState('');
-  const [pairing, setPairing] = useState(null);
   const [error, setError] = useState('');
   const [active, setActive] = useState(AppState.currentState !== 'background');
   const [scanning, setScanning] = useState(false);
@@ -155,6 +156,7 @@ function Companion() {
         <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.screen}>
             <Text style={styles.title} accessibilityRole="header">Nachtwache Haptik</Text>
+            {errorText ? <Text style={styles.error} accessibilityRole="alert">{errorText}</Text> : null}
             {pairing ? (
               <View style={[styles.signal, { borderColor: selected.color }, signal.level > 0 && { backgroundColor: selected.color }]}>
                 <Text style={[styles.name, { color: signal.level > 0 ? color.background : selected.color }]}>{selected.name}</Text>
@@ -193,7 +195,6 @@ function Companion() {
                 </View>
               </>
             )}
-            {errorText ? <Text style={styles.error} accessibilityRole="alert">{errorText}</Text> : null}
             <View style={styles.tests}>
               <Text style={styles.label}>Vibration</Text>
               <View style={styles.modeButtons}>

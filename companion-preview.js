@@ -3,7 +3,12 @@ import { readFile } from 'node:fs/promises';
 
 const buildFolder = new URL('./companion/preview/', import.meta.url);
 
-export async function companionPreview() {
+function manifestId(digest) {
+  return digest.slice(0, 8) + '-' + digest.slice(8, 12) + '-4' + digest.slice(13, 16) +
+    '-a' + digest.slice(17, 20) + '-' + digest.slice(20, 32);
+}
+
+export async function companionPreview(resolveInvite = () => undefined) {
   let bundle;
   let sdkVersion;
   try {
@@ -16,8 +21,7 @@ export async function companionPreview() {
 
   const app = JSON.parse(await readFile(new URL('./companion/app.json', import.meta.url), 'utf8')).expo;
   const digest = createHash('sha256').update(bundle).digest('hex');
-  const id = digest.slice(0, 8) + '-' + digest.slice(8, 12) + '-4' + digest.slice(13, 16) +
-    '-a' + digest.slice(17, 20) + '-' + digest.slice(20, 32);
+  const id = manifestId(digest);
   const createdAt = new Date().toISOString();
   const bundlePath = '/haptik-ios/' + digest + '.jsbundle';
 
@@ -41,16 +45,23 @@ export async function companionPreview() {
     }
     const deepLink = (origin.protocol === 'https:' ? 'exps://' : 'exp://') + origin.host + '/haptik-app?platform=ios';
     if (req.headers['expo-platform'] === 'ios' || url.searchParams.get('platform') === 'ios') {
+      const code = url.searchParams.get('code');
+      const player = url.searchParams.get('player');
+      const ticket = url.searchParams.get('ticket');
+      const invite = /^[2-9A-HJ-NP-Z]{5}$/.test(code ?? '') && /^[0-3]$/.test(player ?? '') &&
+        /^[A-Za-z0-9_-]{20}$/.test(ticket ?? '') ? resolveInvite({ code, player: Number(player), ticket }) : undefined;
       const manifest = {
-        id,
-        createdAt,
+        id: invite ? manifestId(createHash('sha256').update(digest + ticket).digest('hex')) : id,
+        createdAt: invite ? new Date().toISOString() : createdAt,
         runtimeVersion: 'exposdk:' + sdkVersion,
         launchAsset: { key: 'bundle', contentType: 'application/javascript', url: origin.origin + bundlePath },
         assets: [],
         metadata: {},
         extra: {
           eas: {},
-          expoClient: { ...app, sdkVersion, platforms: ['ios'], hostUri: origin.host + '/haptik-app' },
+          expoClient: { ...app, sdkVersion, platforms: ['ios'], hostUri: origin.host + '/haptik-app',
+            ...(invite && { extra: { hapticPair: { ...invite, server: origin.origin } } }),
+          },
           expoGo: { debuggerHost: origin.host, developer: { tool: 'expo-cli' },
             packagerOpts: { dev: false }, mainModuleName: 'node_modules/expo/AppEntry' },
           scopeKey: '@nachtwache/haptik',

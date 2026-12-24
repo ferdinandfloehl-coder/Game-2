@@ -20,6 +20,8 @@ const mapFile = new URL('./map.json', import.meta.url);
 const files = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/geist', ['index.html', 'text/html; charset=utf-8']],
+  ['/haptik-koppeln', ['haptic-open.html', 'text/html; charset=utf-8']],
+  ['/haptic-open.js', ['haptic-open.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/client.js', ['client.js', 'text/javascript; charset=utf-8']],
   ['/controls.js', ['controls.js', 'text/javascript; charset=utf-8']],
@@ -51,7 +53,10 @@ export async function makeServer({ map } = {}) {
   map ??= loadMap(JSON.parse(await readFile(mapFile, 'utf8')));
   createRound(map, 2);
   const rooms = new Map();
-  const serveCompanion = await companionPreview();
+  const serveCompanion = await companionPreview(({ code, player, ticket }) => {
+    const slot = rooms.get(code)?.haptics[player];
+    return slot && slot.ticket === ticket ? { code, player, ticket } : undefined;
+  });
   const server = createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'same-origin');
@@ -162,7 +167,9 @@ export async function makeServer({ map } = {}) {
     const player = message.player;
     const room = rooms.get(code);
     const slot = Number.isInteger(player) ? room?.haptics[player] : null;
-    if (!slot || typeof message.pin !== 'string' || slot.pin !== message.pin.trim().toUpperCase()) {
+    const validPin = typeof message.pin === 'string' && slot?.pin === message.pin.trim().toUpperCase();
+    const validTicket = typeof message.ticket === 'string' && slot?.ticket === message.ticket;
+    if (!validPin && !validTicket) {
       socket.failedPairings = (socket.failedPairings ?? 0) + 1;
       reject(socket, 'Raum, Farbe oder Koppelcode stimmt nicht. Prüfe die Angaben auf dem iPad.');
       if (socket.failedPairings >= 3) socket.close(1008, 'Kopplung fehlgeschlagen');
@@ -190,8 +197,8 @@ export async function makeServer({ map } = {}) {
       if (!['http:', 'https:'].includes(origin.protocol) || origin.origin !== message.origin) throw new Error();
       const slot = room.haptics[player];
       if (slot.invite?.origin !== origin.origin) {
-        const link = new URL('nachtwache://haptik');
-        link.search = new URLSearchParams({ server: origin.origin, code: room.code, player, pin: slot.pin });
+        const link = new URL('/haptik-koppeln', origin);
+        link.hash = new URLSearchParams({ code: room.code, player, pin: slot.pin, ticket: slot.ticket });
         slot.invite = { origin: origin.origin,
           image: QRCode.toDataURL(link.href, { width: 340, margin: 3, errorCorrectionLevel: 'M' }) };
       }
@@ -238,7 +245,9 @@ export async function makeServer({ map } = {}) {
       } while (rooms.has(code));
       const room = {
         code, host: clientSlot(), ghosts: [null], ghostCount: 1, round: null,
-        haptics: Array.from({ length: HUNTER_COUNT }, () => ({ pin: makeCode(6), socket: null, lastKey: null, lastSent: 0 })),
+        haptics: Array.from({ length: HUNTER_COUNT }, () => ({
+          pin: makeCode(6), ticket: randomBytes(15).toString('base64url'), socket: null, lastKey: null, lastSent: 0,
+        })),
         movement: normalizeMovement(message.movement),
         world: normalizeWorldSettings(message.world),
         dashMode: DASH_MODES.includes(message.dashMode) ? message.dashMode : DEFAULT_DASH_MODE,

@@ -458,3 +458,8 @@ body.in-game main { padding: 0; }
 .haptic-codes span { color: var(--muted); font-size: .8rem; }
 .haptic-codes strong { display: block; color: var(--accent); font: 800 1.15rem ui-monospace, monospace; letter-spacing: .08em; }
 #haptic-status { text-align: center; color: #8de5ba; font-weight: 750; }
+
+.haptic-open h1 { font-size: clamp(1.65rem, 6vw, 2.45rem); }
+.haptic-open dl { display: grid; grid-template-columns: 1fr auto; gap: 7px 12px; }
+.haptic-open dt { color: var(--muted); }
+.haptic-open dd { margin: 0; color: var(--accent); font: 800 1rem ui-monospace, monospace; }

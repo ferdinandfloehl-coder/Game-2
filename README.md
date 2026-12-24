@@ -29,7 +29,7 @@ Die separate Expo-Begleit-App unter [companion](companion/) empfängt die zwei W
 
 1. In der Haptik-App auf dem iPhone **Kräftig** oder **Kurze Impulse** auswählen und **Warnung** und **Alarm** testen. **Kräftig** nutzt die längere Systemvibration.
 2. In der iPad-Lobby **Vibration koppeln** öffnen und die Spielerfarbe wählen.
-3. Den QR-Code in der Haptik-App scannen oder Raumcode, Farbe und Koppelcode eingeben. Sobald die App mit der Farbe verbunden ist, das iPhone während der Runde geöffnet lassen.
+3. Den Koppel-QR mit der Kamera des iPhones scannen und **In Expo Go öffnen** wählen. Über die geöffnete Haptik-App kannst du den Code auch direkt scannen oder Raumcode, Farbe und Koppelcode eingeben. Sobald die Farbe verbunden ist, lass die Haptik-App während der Runde geöffnet.
 
 Öffne auf dem iPhone `/haptik-app` am Spielserver und starte die App mit Expo Go. Dieser Test benötigt kein Apple-Entwicklerkonto. Die eigene installierbare App braucht einen von Apple signierten Build. Im Projektordner `companion/` kann mit `npm ci` und `npm run verify:ios` das iOS-Bundle überprüft werden. `npm run package:preview` aktualisiert das versionsgebundene JavaScript-Paket für `/haptik-app`. In iOS kann der Stromsparmodus die Haptik unterdrücken.
 
