@@ -175,6 +175,19 @@ function grabTarget(map, world, hunters, ghost) {
   }, null);
 }
 
+export function practiceGhostInput(round) {
+  const ghost = round.ghosts[0];
+  const target = round.hunters[0];
+  const dx = target.x - ghost.x;
+  const dy = target.y - ghost.y;
+  const distanceToGreen = Math.hypot(dx, dy);
+  const stopDistance = round.world.alertNear * 0.6;
+  if (distanceToGreen <= stopDistance) return emptyInput();
+
+  const speed = 0.64;
+  return { ...emptyInput(), x: dx / distanceToGreen * speed, y: dy / distanceToGreen * speed };
+}
+
 export function tickRound(round, map, hunterInputs, ghostInputs, dt, random = Math.random) {
   if (round.winner) return;
   const { movement, world } = round;

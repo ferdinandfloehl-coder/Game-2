@@ -25,6 +25,9 @@ Ein Geist sieht das ganze Feld, bleibt für Jäger im Dunkeln verborgen und kann
 
 ## Haptik am iPhone
 
+Für einen Test mit iPad und einem einzigen iPhone **Test ohne Geister-Handy** wählen, die Haptik für Grün koppeln und **Test starten**. Ein automatischer Geist nähert sich Grün und löst beide Warnstufen aus.
+
+
 Die separate Expo-Begleit-App unter [companion](companion/) empfängt die zwei Warnstufen pro Spielerfarbe. Eine laufende Runde braucht bis zu vier Begleitgeräte nur dann, wenn ihr für alle Jäger Vibration möchtet. Die Geister treten weiterhin unter `/geist` bei.
 
 1. In der Haptik-App auf dem iPhone **Kräftig** oder **Kurze Impulse** auswählen und **Warnung** und **Alarm** testen. **Kräftig** nutzt die längere Systemvibration.

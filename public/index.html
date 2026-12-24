@@ -49,23 +49,29 @@
           <span>Vibration koppeln</span><span id="haptic-count">0/4</span>
         </button>
         <fieldset id="ghost-count">
-          <legend>Geister pro Runde</legend>
-          <div class="segmented">
+          <legend>Spielmodus</legend>
+          <div class="segmented mode-options">
             <label><input type="radio" name="ghost-count" value="1" checked><span>1 Geist</span></label>
             <label><input type="radio" name="ghost-count" value="2"><span>2 Geister</span></label>
+            <label class="solo-option"><input type="radio" name="ghost-count" value="0"><span>Test ohne Geister-Handy</span></label>
           </div>
         </fieldset>
         <ol id="slots" class="slots" aria-label="Geisterplätze"></ol>
-        <button id="start" class="button primary" type="button" disabled>Runde starten <span aria-hidden="true">→</span></button>
-        <p class="rules">Geister mit der Taschenlampe vertreiben oder bis zum Rundenende durchhalten. Leuchtet ausgeschaltete Jäger an, um ihnen aufzuhelfen.</p>
+        <button id="start" class="button primary" type="button" disabled><span id="start-label">Runde starten</span> <span aria-hidden="true">→</span></button>
+        <p id="game-rules" class="rules">Geister mit der Taschenlampe vertreiben oder bis zum Rundenende durchhalten. Leuchtet ausgeschaltete Jäger an, um ihnen aufzuhelfen.</p>
+        <p id="practice-rules" class="rules" hidden>Der Testgeist nähert sich Grün und bleibt in Alarmreichweite stehen, damit du beide Warnstufen prüfen kannst.</p>
       </div>
-      <div class="panel invite">
-        <h2>Handys verbinden</h2>
+      <div id="ghost-invite" class="panel invite">
+        <h2>Geister-Handys verbinden</h2>
         <p>Den QR-Code scannen oder den Raumcode eingeben.</p>
         <div class="invite-qr"><img id="qr" alt="QR-Code zum Beitritt als Geist" width="172" height="172"></div>
         <strong id="room-code" class="room-code"></strong>
         <a id="invite-link" class="button subtle" href="/geist">Einladungslink öffnen</a>
         <button id="copy" class="button subtle" type="button" hidden>Link kopieren</button>
+      </div>
+      <div id="practice-invite" class="panel invite" hidden>
+        <h2>Mit einem iPhone testen</h2>
+        <p>Wähle unter „Vibration koppeln“ Jäger 1 · Grün. Sobald das iPhone verbunden ist, tippe auf „Test starten“.</p>
       </div>
     </section>
 

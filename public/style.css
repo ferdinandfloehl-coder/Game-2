@@ -111,6 +111,8 @@ p { color: var(--muted); line-height: 1.55; }
 fieldset { margin: 0; padding: 0; border: 0; }
 legend, label { color: #c6cdd9; font-size: .84rem; font-weight: 700; }
 .segmented { display: flex; gap: 8px; margin: 8px 0 16px; }
+.mode-options { flex-wrap: wrap; }
+.mode-options .solo-option { flex: 1 1 100%; }
 .segmented label { position: relative; cursor: pointer; flex: 1; }
 .segmented input { position: absolute; opacity: 0; }
 .segmented span {

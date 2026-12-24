@@ -8,7 +8,7 @@ import QRCode from 'qrcode';
 import { companionPreview } from './companion-preview.js';
 import { DASH_MODES, DEFAULT_DASH_MODE, normalizeMovement } from './public/movement.js';
 import { normalizeWorldSettings } from './public/world-settings.js';
-import { createRound, emptyInput, HUNTER_COUNT, loadMap, roundView, sanitizeInput, tickRound } from './game.js';
+import { createRound, emptyInput, HUNTER_COUNT, loadMap, practiceGhostInput, roundView, sanitizeInput, tickRound } from './game.js';
 
 const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const ROOM_TIMEOUT = 30 * 60_000;
@@ -265,6 +265,9 @@ export async function makeServer({ map } = {}) {
         if (room.host.token !== message.token) return reject(socket, 'Die iPad-Sitzung ist abgelaufen.', true);
         return assign(socket, room, 'host', null, room.host);
       }
+      if (room.ghostCount === 0) {
+        return reject(socket, 'Auf dem iPad ist der Test ohne Geister-Handy ausgewählt.', Boolean(message.token));
+      }
       let index = message.token ? room.ghosts.findIndex(slot => slot?.token === message.token) : -1;
       if (index >= 0) return assign(socket, room, 'ghost', index, room.ghosts[index]);
       if (message.token) return reject(socket, 'Dieser Geisterplatz ist abgelaufen. Tritt erneut bei.', true);
@@ -316,12 +319,21 @@ export async function makeServer({ map } = {}) {
 
       if (message.type === 'haptic-invite') {
         void sendHapticInvite(socket, room, message);
-      } else if (message.type === 'setup' && (!room.round || room.round.winner) && [1, 2].includes(message.count)) {
+      } else if (message.type === 'setup' && (!room.round || room.round.winner) && [0, 1, 2].includes(message.count)) {
         const removed = room.ghosts[1];
         if (message.count === 1 && removed?.socket) {
           announce(room);
           reject(socket, 'Geist 2 muss den Raum verlassen, bevor du auf einen Geist wechselst.');
           return;
+        }
+        if (message.count === 0) {
+          for (const slot of room.ghosts) {
+            const guest = slot?.socket;
+            if (!guest) continue;
+            slot.socket = null;
+            reject(guest, 'Das iPad hat auf Test ohne Geister-Handy gewechselt.', true);
+            guest.close(4002, 'Testmodus');
+          }
         }
         room.ghostCount = message.count;
         room.ghosts = Array.from({ length: message.count }, (_, index) => room.ghosts[index] ?? null);
@@ -332,7 +344,7 @@ export async function makeServer({ map } = {}) {
         if (DASH_MODES.includes(message.dashMode)) room.dashMode = message.dashMode;
         announce(room);
       } else if (message.type === 'start' && (!room.round || room.round.winner) && ready(room)) {
-        room.round = createRound(map, room.ghostCount, Math.random, room.movement, room.dashMode, room.world);
+        room.round = createRound(map, Math.max(1, room.ghostCount), Math.random, room.movement, room.dashMode, room.world);
         for (const player of [room.host, ...room.ghosts.filter(Boolean)]) {
           player.inputs = [];
           player.dashRequested = false;
@@ -386,9 +398,11 @@ export async function makeServer({ map } = {}) {
       tickCount++;
       for (const room of rooms.values()) {
         if (!room.round || room.round.winner || !ready(room)) continue;
+        const ghostInputs = room.ghostCount === 0 ? [practiceGhostInput(room.round)]
+          : room.ghosts.map(slot => readGhostInput(slot, now));
         tickRound(room.round, map,
           Array.from({ length: HUNTER_COUNT }, (_, index) => readInput(room.host, index, now)),
-          room.ghosts.map(slot => readGhostInput(slot, now)), step);
+          ghostInputs, step);
         if (room.round.winner) {
           announce(room);
           sendState(room);

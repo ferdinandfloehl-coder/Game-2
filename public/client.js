@@ -201,6 +201,13 @@ function renderLobby() {
     document.querySelectorAll('input[name="ghost-count"]').forEach(input => {
       input.checked = Number(input.value) === room.ghostCount;
     });
+    const practice = room.ghostCount === 0;
+    $('slots').hidden = practice;
+    $('game-rules').hidden = practice;
+    $('practice-rules').hidden = !practice;
+    $('ghost-invite').hidden = practice;
+    $('practice-invite').hidden = !practice;
+    $('start-label').textContent = practice ? 'Test starten' : 'Runde starten';
     $('slots').replaceChildren(...room.ghosts.map((online, index) => {
       const row = document.createElement('li');
       const name = document.createElement('strong');
@@ -212,6 +219,8 @@ function renderLobby() {
       return row;
     }));
     $('start').disabled = !room.ghosts.every(Boolean) || !joined;
+    if (practice) return;
+
     $('room-code').textContent = room.code;
     const invite = inviteLink(room.code);
     $('invite-link').href = invite;

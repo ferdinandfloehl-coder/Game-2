@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canStand, canSee, createRound, emptyInput, loadMap, roundView, tickRound } from '../game.js';
+import { canStand, canSee, createRound, emptyInput, loadMap, practiceGhostInput, roundView, tickRound } from '../game.js';
 
 const open = loadMap({ width: 32, height: 20 });
 const wall = loadMap({ width: 32, height: 20, walls: [{ x: 10, y: 1, w: 1, h: 12 }] });
@@ -258,4 +258,20 @@ test('The ghost gets a grab cue only in valid reach and cooldown uses room setti
   assert.equal(round.hunters[0].down, true);
   assert.equal(round.ghosts[0].cooldown, 4);
   assert.equal(roundView(round, 'ghost').ghosts[0].canGrab, false);
+});
+
+
+test('The test ghost approaches Green through both warning levels and then stays close', () => {
+  const cross = loadMap({ width: 36, height: 24, cornerCutouts: { width: 6, height: 4.5 } });
+  const round = createRound(cross, 1, Math.random, undefined, 'ghosts', { lightningEvery: 0 });
+  const levels = new Set([0]);
+  for (let frame = 0; frame < 360; frame++) {
+    tickRound(round, cross, noHunters(), [practiceGhostInput(round)], step);
+    levels.add(round.hunters[0].warning);
+  }
+  assert.deepEqual([...levels], [0, 1, 2]);
+  assert.equal(round.hunters[0].warning, 2);
+  assert.deepEqual(practiceGhostInput(round), emptyInput());
+  assert.equal(round.hunters.some(hunter => hunter.down), false);
+  assert.equal(round.winner, null);
 });
