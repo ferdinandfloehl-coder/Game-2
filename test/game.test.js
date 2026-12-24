@@ -133,45 +133,56 @@ test('Cross-shaped arenas have connected arms and closed corners for movement, s
   for (const { x, y } of [...round.hunters, ...round.ghosts, ...round.batteries]) assert.ok(canStand(cross, x, y));
 });
 
-test('Dash accelerates once, respects collisions and cannot fire during recovery', () => {
-  const round = createRound(wall, 1, Math.random, { hunterSpeed: 4 }, 'all');
-  const hunter = round.hunters[0];
-  Object.assign(hunter, { x: 8.6, y: 4, angle: 0 });
-  const input = noHunters();
-  input[0] = { x: 1, y: 0, action: false, dash: true };
-  tickRound(round, wall, input, idle(), step);
-  assert.ok(hunter.x > 8.6 + 4 * step * 2);
-  assert.ok(hunter.dashTime > 0);
-  assert.ok(hunter.dashCooldown > 3);
+test('Ghost sprint accelerates once, respects collisions and cannot fire during recovery', () => {
+  const round = createRound(wall, 1, Math.random, { ghostSpeed: 4 }, 'ghosts');
+  const [ghost] = round.ghosts;
+  Object.assign(ghost, { x: 8.6, y: 4, angle: 0 });
+  const input = [{ x: 1, y: 0, action: false, dash: true }];
+  tickRound(round, wall, noHunters(), input, step);
+  assert.ok(ghost.x > 8.6 + 4 * step * 2);
+  assert.ok(ghost.dashTime > 0);
+  assert.ok(ghost.dashCooldown > 3);
   input[0].dash = false;
-  for (let frame = 0; frame < 20; frame++) tickRound(round, wall, input, idle(), step);
-  assert.ok(hunter.x <= 9.62);
-  assert.equal(hunter.dashTime, 0);
+  for (let frame = 0; frame < 20; frame++) tickRound(round, wall, noHunters(), input, step);
+  assert.ok(ghost.x <= 9.62);
+  assert.equal(ghost.dashTime, 0);
   input[0].dash = true;
-  tickRound(round, wall, input, idle(), step);
-  assert.equal(hunter.dashTime, 0);
-  assert.equal(roundView(round, 'host').hunters[0].dashing, false);
+  tickRound(round, wall, noHunters(), input, step);
+  assert.equal(ghost.dashTime, 0);
+  assert.equal(roundView(round, 'host').ghosts.length, 0);
 });
 
-test('Dash modes grant the boost to the configured team and briefly reveal dashing ghosts', () => {
+test('Dash is available only to ghosts and makes them visible while sprinting', () => {
   const inputs = noHunters();
-  inputs[0] = { ...emptyInput(), dash: true };
+  inputs[0] = { x: 1, y: 0, action: false, dash: true };
   const ghostInputs = [{ ...emptyInput(), dash: true }];
 
-  const ghostOnly = createRound(open, 1, Math.random, undefined, 'ghosts');
-  assert.deepEqual(roundView(ghostOnly, 'host').ghosts, []);
-  Object.assign(ghostOnly.ghosts[0], { x: ghostOnly.hunters[0].x + 2, y: ghostOnly.hunters[0].y });
-  tickRound(ghostOnly, open, inputs, ghostInputs, step);
-  assert.equal(ghostOnly.hunters[0].dashTime, 0);
-  assert.ok(ghostOnly.ghosts[0].dashTime > 0);
-  assert.ok(roundView(ghostOnly, 'host').ghosts[0].dashing);
-  for (let frame = 0; frame < 20; frame++) tickRound(ghostOnly, open, noHunters(), idle(), step);
-  assert.equal(roundView(ghostOnly, 'host').ghosts.length, 0);
+  const round = createRound(open, 1, Math.random, { hunterSpeed: 4 }, 'all');
+  const start = round.hunters[0].x;
+  assert.equal(round.dashMode, 'ghosts');
+  assert.deepEqual(roundView(round, 'host').ghosts, []);
+  tickRound(round, open, inputs, ghostInputs, step);
+  assert.ok(Math.abs(round.hunters[0].x - (start + 4 * step)) < 1e-8);
+  assert.equal(roundView(round, 'host').hunters[0].dashing, undefined);
+  assert.ok(roundView(round, 'host').ghosts[0].dashing);
+  for (let frame = 0; frame < 20; frame++) tickRound(round, open, noHunters(), idle(), step);
+  assert.equal(roundView(round, 'host').ghosts.length, 0);
 
   const off = createRound(open, 1, Math.random, undefined, 'off');
   tickRound(off, open, inputs, ghostInputs, step);
-  assert.equal(off.hunters[0].dashCooldown, 0);
   assert.equal(off.ghosts[0].dashCooldown, 0);
+});
+
+test('Round duration uses a validated lobby value and ends at zero', () => {
+  const round = createRound(open, 1, Math.random, undefined, 'ghosts', { roundSeconds: 90 });
+  assert.equal(roundView(round, 'host').remaining, 90);
+  tickRound(round, open, noHunters(), idle(), step);
+  assert.ok(Math.abs(round.remaining - (90 - step)) < 1e-8);
+  round.remaining = step;
+  tickRound(round, open, noHunters(), idle(), step);
+  assert.equal(round.winner, 'hunters');
+  assert.equal(createRound(open, 1).remaining, 180);
+  assert.equal(createRound(open, 1, Math.random, undefined, 'ghosts', { roundSeconds: -5 }).remaining, 30);
 });
 
 test('Warning levels use distinct configured distances and stay on the iPad', () => {
@@ -214,14 +225,14 @@ test('Configured light width, reach and drain apply only while the torch is held
   assert.ok(Math.abs(hunter.charge - (100 - 30 * step)) < 1e-8);
 });
 
-test('Lightning briefly reveals ghosts and distant batteries without doing damage', () => {
+test('The tablet always sees batteries and a lightning flash briefly reveals ghosts without damage', () => {
   const round = createRound(open, 1, () => .5, undefined, 'all',
-    { lightningEvery: 15, lightningDuration: .4, viewRange: 2 });
+    { lightningEvery: 15, lightningDuration: .4 });
   const farBattery = { id: 1, x: 15, y: 9 };
   const closeBattery = { id: 2, x: round.hunters[0].x + .5, y: round.hunters[0].y };
   round.batteries = [farBattery, closeBattery];
   assert.equal(roundView(round, 'host').ghosts.length, 0);
-  assert.deepEqual(roundView(round, 'host').batteries, [closeBattery]);
+  assert.deepEqual(roundView(round, 'host').batteries, [farBattery, closeBattery]);
 
   round.nextFlash = 0;
   tickRound(round, open, noHunters(), idle(), step, () => .5);
@@ -234,7 +245,7 @@ test('Lightning briefly reveals ghosts and distant batteries without doing damag
   for (let frame = 0; frame < 25; frame++) tickRound(round, open, noHunters(), idle(), step);
   assert.equal(roundView(round, 'host').flash, 0);
   assert.equal(roundView(round, 'host').ghosts.length, 0);
-  assert.deepEqual(roundView(round, 'host').batteries, [closeBattery]);
+  assert.deepEqual(roundView(round, 'host').batteries, [farBattery, closeBattery]);
   assert.equal(roundView(round, 'ghost').batteries.length, 2);
 });
 

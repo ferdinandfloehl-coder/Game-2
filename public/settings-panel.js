@@ -34,7 +34,9 @@ export function createSettingsPanel(read, save) {
       label.textContent = rule.label;
       output.setAttribute('for', input.id);
       function update(value) {
-        const text = rule.off && value === 0 ? 'Aus' : format.format(value) + ' ' + rule.unit;
+        let text = format.format(value) + ' ' + rule.unit;
+        if (rule.off && value === 0) text = 'Aus';
+        if (name === 'roundSeconds') text = Math.floor(value / 60) + ':' + String(value % 60).padStart(2, '0') + ' min';
         output.textContent = text;
         input.setAttribute('aria-valuetext', text);
       }

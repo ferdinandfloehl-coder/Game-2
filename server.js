@@ -35,7 +35,7 @@ function clientSlot() {
     token: randomBytes(22).toString('base64url'),
     socket: null,
     inputs: [],
-    dashes: new Set(),
+    dashRequested: false,
     lastInput: 0,
   };
 }
@@ -139,7 +139,7 @@ export async function makeServer({ map } = {}) {
     const previous = slot.socket;
     slot.socket = socket;
     slot.inputs = [];
-    slot.dashes.clear();
+    slot.dashRequested = false;
     slot.lastInput = 0;
     previous?.close(4001, 'Verbindung ersetzt');
     socket.session = { room, role, slot };
@@ -223,9 +223,7 @@ export async function makeServer({ map } = {}) {
         return;
       }
       if (message.type === 'dash' && room.round && !room.round.winner && ready(room)) {
-        const index = message.index;
-        const count = role === 'host' ? HUNTER_COUNT : 1;
-        if (Number.isInteger(index) && index >= 0 && index < count) slot.dashes.add(index);
+        if (role === 'ghost') slot.dashRequested = true;
         return;
       }
       if (role !== 'host') return;
@@ -249,7 +247,7 @@ export async function makeServer({ map } = {}) {
         room.round = createRound(map, room.ghostCount, Math.random, room.movement, room.dashMode, room.world);
         for (const player of [room.host, ...room.ghosts.filter(Boolean)]) {
           player.inputs = [];
-          player.dashes.clear();
+          player.dashRequested = false;
           player.lastInput = 0;
         }
         announce(room);
@@ -266,7 +264,7 @@ export async function makeServer({ map } = {}) {
       slot.socket = null;
       for (const player of [room.host, ...room.ghosts.filter(Boolean)]) {
         player.inputs = [];
-        player.dashes.clear();
+        player.dashRequested = false;
       }
       room.lastActive = Date.now();
       announce(room);
@@ -274,8 +272,14 @@ export async function makeServer({ map } = {}) {
   });
 
   function readInput(slot, index, now) {
-    const input = (now - slot.lastInput < INPUT_TIMEOUT && slot.inputs[index]) || emptyInput();
-    return slot.dashes.delete(index) ? { ...input, dash: true } : input;
+    return (now - slot.lastInput < INPUT_TIMEOUT && slot.inputs[index]) || emptyInput();
+  }
+
+  function readGhostInput(slot, now) {
+    const input = readInput(slot, 0, now);
+    if (!slot.dashRequested) return input;
+    slot.dashRequested = false;
+    return { ...input, dash: true };
   }
   const step = 1 / 60;
   let previous = performance.now();
@@ -294,7 +298,7 @@ export async function makeServer({ map } = {}) {
         if (!room.round || room.round.winner || !ready(room)) continue;
         tickRound(room.round, map,
           Array.from({ length: HUNTER_COUNT }, (_, index) => readInput(room.host, index, now)),
-          room.ghosts.map(slot => readInput(slot, 0, now)), step);
+          room.ghosts.map(slot => readGhostInput(slot, now)), step);
         if (room.round.winner) {
           announce(room);
           sendState(room);

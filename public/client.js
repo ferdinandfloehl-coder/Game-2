@@ -250,13 +250,13 @@ function renderRoom() {
   $('inline-code').textContent = room.code;
   $('to-lobby').hidden = role !== 'host';
   if (!board) {
-    const dashEnabled = role === 'host' ? room.dashMode === 'all' : room.dashMode !== 'off';
+    const dashEnabled = role === 'ghost' && room.dashMode !== 'off';
     controls = createControls($('controls'), $('control-template'), role, localId, updateInputs, {
       dashEnabled,
-      onDash(index) {
+      onDash() {
         if (!joined || room.phase !== 'playing' || room.paused) return;
         publishInput(true);
-        send({ type: 'dash', index });
+        send({ type: 'dash' });
       },
     });
     board = createBoard($('canvas'), map, role, localId, {

@@ -66,27 +66,6 @@ function drawLight(ctx, hunter, color, shape, radius) {
   ctx.stroke(shape);
 }
 
-function drawFog(ctx, map, hunters, beams, obstacles, world, flash) {
-  const opacity = .98 * (1 - flash);
-  if (!opacity) return;
-  ctx.fillStyle = 'rgba(3, 5, 11, ' + opacity + ')';
-  ctx.fillRect(0, 0, map.width, map.height);
-  ctx.globalCompositeOperation = 'destination-out';
-  for (const hunter of hunters) {
-    if (hunter.down) continue;
-    const gradient = ctx.createRadialGradient(hunter.x, hunter.y, 0, hunter.x, hunter.y, world.viewRange);
-    gradient.addColorStop(0, '#000');
-    gradient.addColorStop(.55, '#000e');
-    gradient.addColorStop(.90, '#0008');
-    gradient.addColorStop(1, '#0000');
-    ctx.fillStyle = gradient;
-    ctx.fill(visibleSector(obstacles, hunter.x, hunter.y, 0, Math.PI * 2, world.viewRange, 52));
-  }
-  ctx.fillStyle = '#000';
-  for (const beam of beams) ctx.fill(beam.shape);
-  ctx.globalCompositeOperation = 'source-over';
-}
-
 function drawWarningRings(ctx, ghost, world) {
   if (!ghost) return;
   ctx.save();
@@ -401,7 +380,10 @@ export function createBoard(canvas, map, role, localId, { controlContainer, onFr
       hunter,
       shape: visibleSector(obstacles, hunter.x, hunter.y, hunter.angle, beamAngle, world.beamRange, 32),
     }));
-    if (role === 'host') drawFog(ctx, map, hunters, beams, obstacles, world, flash);
+    if (role === 'host' && flash < 1) {
+      ctx.fillStyle = 'rgba(3, 5, 11, ' + (.18 * (1 - flash)) + ')';
+      ctx.fillRect(0, 0, map.width, map.height);
+    }
     if (flash > 0) {
       ctx.fillStyle = 'rgba(187, 211, 255, ' + (flash * .18) + ')';
       ctx.fillRect(0, 0, map.width, map.height);

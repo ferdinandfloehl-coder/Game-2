@@ -43,7 +43,7 @@
         <h1>Spiel bereitmachen</h1>
         <p>Die vier Jäger teilen sich das iPad. Jeder Geist spielt auf einem eigenen Handy.</p>
         <button id="open-settings" class="button subtle settings-entry" type="button" aria-haspopup="dialog">
-          <span><strong>Spieleinstellungen</strong><small>Tempo, Licht, Sicht und Geister</small></span><span aria-hidden="true">→</span>
+          <span><strong>Spieleinstellungen</strong><small>Runde, Tempo, Licht und Geister</small></span><span aria-hidden="true">→</span>
         </button>
         <fieldset id="ghost-count">
           <legend>Geister pro Runde</legend>
@@ -54,7 +54,7 @@
         </fieldset>
         <ol id="slots" class="slots" aria-label="Geisterplätze"></ol>
         <button id="start" class="button primary" type="button" disabled>Runde starten <span aria-hidden="true">→</span></button>
-        <p class="rules">Geister mit der Taschenlampe vertreiben oder drei Minuten durchhalten. Leuchtet ausgeschaltete Jäger an, um ihnen aufzuhelfen.</p>
+        <p class="rules">Geister mit der Taschenlampe vertreiben oder bis zum Rundenende durchhalten. Leuchtet ausgeschaltete Jäger an, um ihnen aufzuhelfen.</p>
       </div>
       <div class="panel invite">
         <h2>Handys verbinden</h2>
@@ -75,7 +75,7 @@
 
     <section id="game" class="game" hidden>
       <header class="gamebar">
-        <div><span class="game-role" id="game-role"></span><span id="inline-code" class="inline-code"></span></div>
+        <div class="game-identity"><span class="game-role" id="game-role"></span><span id="inline-code" class="inline-code"></span></div>
         <time id="clock" aria-label="Verbleibende Spielzeit">3:00</time>
         <div class="game-tools" id="game-tools">
           <button id="to-lobby" class="button subtle" type="button" hidden>Zur Lobby</button>
@@ -108,10 +108,9 @@
       </header>
       <div id="settings-fields" class="settings-fields">
         <div class="dash-setup">
-          <label for="dash-mode">Dash</label>
+          <label for="dash-mode">Geister-Sprint</label>
           <select id="dash-mode">
-            <option value="all">Alle Figuren</option>
-            <option value="ghosts">Nur Geister</option>
+            <option value="ghosts">An</option>
             <option value="off">Aus</option>
           </select>
         </div>
@@ -155,8 +154,11 @@
       <div class="control-buttons">
         <div class="joystick" aria-hidden="true"><span class="stick-knob"></span></div>
         <div class="control-actions">
-          <button class="action" type="button"><span class="action-symbol" aria-hidden="true"></span><span class="action-name"></span></button>
-          <button class="dash" type="button" hidden><span class="dash-icon" aria-hidden="true">»</span><span class="dash-value">Dash</span></button>
+          <button class="action" type="button">
+            <span class="action-symbol" aria-hidden="true"></span><span class="action-name"></span>
+            <span class="button-charge" aria-hidden="true" hidden>100%</span>
+          </button>
+          <button class="dash" type="button" hidden><span class="dash-icon" aria-hidden="true">»</span><span class="dash-value">Sprint</span></button>
         </div>
       </div>
     </article>

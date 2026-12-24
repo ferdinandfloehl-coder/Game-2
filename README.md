@@ -21,13 +21,13 @@ Am iPad im Querformat `http://<LAN-IP-des-Computers>:3000` öffnen und einen Rau
 
 Die Jäger bewegen sich mit ihren farbigen Joysticks. Die Lichttaste leuchtet, solange sie gehalten wird und der Akku reicht. Nahe Geister lösen ein Blinksignal an der betreffenden Armatur und einen Warnton am iPad aus. Aufgesammelte Batterien laden 45 Prozentpunkte nach. Wer einen ausgeschalteten Jäger etwa eine Sekunde anleuchtet, hilft ihm wieder auf.
 
-Ein Geist sieht das ganze Feld, bleibt für Jäger im Dunkeln verborgen und kann Jäger aus kurzer Distanz mit „Greifen“ ausschalten. Licht macht Geister sichtbar, verlangsamt sie und schwächt sie. Die Jäger gewinnen, wenn sie alle Geister vertreiben oder drei Minuten überstehen. Die Geister gewinnen, wenn alle Jäger ausgeschaltet sind.
+Ein Geist sieht das ganze Feld, bleibt für Jäger im Dunkeln verborgen und kann Jäger aus kurzer Distanz mit „Greifen“ ausschalten. Licht macht Geister sichtbar, verlangsamt sie und schwächt sie. Die Jäger gewinnen, wenn sie alle Geister vertreiben oder bis zum Rundenende durchhalten. Die Geister gewinnen, wenn alle Jäger ausgeschaltet sind.
 
 ## Tempo und Diagnose
 
-Öffne in der iPad-Lobby **Spieleinstellungen**, um Lauf- und Schwenktempo, Reichweite und Breite des Lichtkegels, Akkuverbrauch, Sicht im Dunkeln, Blitzintervall und Blitzdauer sowie Dash, Griffweite und Warnkreise einzustellen. Mit **Für die nächste Runde übernehmen** gelten die Werte für den ganzen Raum.
+Öffne in der iPad-Lobby **Spieleinstellungen**, um Lauf- und Schwenktempo, Reichweite und Breite des Lichtkegels, Akkuverbrauch, Rundendauer, Blitzintervall und Blitzdauer sowie Geister-Sprint, Griffweite und Warnkreise einzustellen. Mit **Für die nächste Runde übernehmen** gelten die Werte für den ganzen Raum.
 
-Die Jäger sehen im Dunkeln einen kleinen Bereich um ihre Figuren. Lichtkegel erweitern die Sicht. Gewitterblitze zeigen die Karte, Batterien und Geister vorübergehend. Der Geister-Bildschirm zeigt den äußeren Warnkreis gestrichelt und den inneren Alarmkreis durchgezogen. Die betroffene Armatur leuchtet am größeren Abstand sanft und blinkt am kleineren Abstand kräftig. Das iPad spielt dazu zwei unterschiedlich deutliche Tonsignale. Der Geist kann sprinten und sieht „In Griffweite“, sobald er zupacken kann.
+Die Jäger sehen die gesamte Karte und ihre Batterien. Lichtkegel und Gewitterblitze machen Geister vorübergehend sichtbar. Beim Sprint wird der Geist ebenfalls kurz sichtbar. Die Lichttaste zeigt den aktuellen Akkustand. Der Geister-Bildschirm zeigt den äußeren Warnkreis gestrichelt und den inneren Alarmkreis durchgezogen. Die betroffene Armatur leuchtet am größeren Abstand sanft und blinkt am kleineren Abstand kräftig. Das iPad spielt dazu zwei unterschiedlich deutliche Tonsignale. Der Geist kann sprinten und sieht „In Griffweite“, sobald er zupacken kann.
 
 **Diagnose** zeigt während der Runde Bildrate, Bildabstände, WebSocket-Rundlaufzeit, eingehende Spielzustände und den Servertakt. Bei Rucklern den Bericht kopieren oder als JSON laden. Er enthält Messwerte und Verbindungsereignisse der letzten Runde, aber keine Einladungslinks oder Anmeldedaten.
 

@@ -145,6 +145,7 @@ body.in-game main { padding: 0; }
 }
 .game-tools { justify-self: end; display: flex; gap: 5px; }
 .game-tools > button { padding: 4px 8px; min-height: 31px; font-size: .73rem; white-space: nowrap; }
+.game:not(.ghost-game) .game-identity { visibility: hidden; }
 .game-role { color: #e6eaf2; font-size: .84rem; font-weight: 760; }
 .inline-code { color: var(--muted); font: 700 .73rem ui-monospace, monospace; margin-left: 9px; }
 #clock { font: 700 1.28rem ui-monospace, monospace; color: var(--accent); }
@@ -177,9 +178,25 @@ body.in-game main { padding: 0; }
 }
 .game:not(.ghost-game) .control {
   position: absolute;
-  width: clamp(116px, 11vw, 157px);
+  width: clamp(124px, 16.4vw, 197px);
   z-index: 1;
+  background: none;
+  border: 0;
+  padding: 0;
 }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.game:not(.ghost-game) .control-buttons { justify-content: space-between; }
+.game:not(.ghost-game) .joystick { width: clamp(56px, 7.6vw, 93px); }
+.game:not(.ghost-game) .action {
+  width: clamp(54px, 7.2vw, 88px); height: clamp(54px, 7.2vw, 88px);
+  border-radius: clamp(12px, 2vw, 22px); grid-template-rows: auto auto;
+  align-content: center; gap: 5px;
+}
+.game:not(.ghost-game) .action-symbol { width: clamp(17px, 2.1vw, 25px); height: clamp(20px, 2.4vw, 28px); }
+.button-charge { font: 800 .72rem ui-monospace, monospace; }
 .game:not(.ghost-game) .control:nth-child(odd) { left: max(8px, env(safe-area-inset-left)); }
 .game:not(.ghost-game) .control:nth-child(even) { right: max(8px, env(safe-area-inset-right)); }
 .game:not(.ghost-game) .control:nth-child(-n+2) { top: 8px; }
@@ -203,8 +220,6 @@ body.in-game main { padding: 0; }
 .dash[aria-disabled="true"] { color: #b1b8c5; border-color: #394453; }
 .dash.active { background: var(--control); color: #11151d; }
 .has-dash .action { width: 100%; }
-.game:not(.ghost-game) .has-dash .control-actions { width: clamp(46px, 4.2vw, 57px); }
-.game:not(.ghost-game) .has-dash .action { height: 45px; }
 .joystick {
   width: clamp(47px, 5vw, 69px); aspect-ratio: 1; display: grid; place-items: center;
   border: 1px solid var(--control-line); border-radius: 50%; flex: 0 0 auto;
@@ -228,17 +243,13 @@ body.in-game main { padding: 0; }
 }
 .action.active { background: var(--control); color: #101217; }
 .action.active .action-symbol { background: #101217; }
-.control.warning { border-color: var(--control); }
-.control.warning:not(.near) { box-shadow: inset 0 0 17px var(--control-mix); }
-.control.warning:not(.near) .player-alert { font-weight: 800; }
-.control.near .player-name, .control.near .meter-text { text-shadow: 0 1px 3px #0e141e, 0 0 3px #0e141e; }
-.control.near .player-alert {
-  padding: 1px 5px; color: #11151d; background: var(--control); font-weight: 850; border-radius: 4px;
-}
-.control.near::before {
-  content: ""; z-index: -1; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
-  background: linear-gradient(150deg, color-mix(in srgb, var(--control) 67%, #15181e), color-mix(in srgb, var(--control) 32%, #15181e));
-  box-shadow: inset 0 0 0 3px var(--control), 0 0 24px var(--control);
+.game:not(.ghost-game) :is(.joystick, .action) { position: relative; }
+.control.warning :is(.joystick, .action) { border-color: var(--control); }
+.control.warning:not(.near) :is(.joystick, .action) { box-shadow: 0 0 10px var(--control-line); }
+.control.near :is(.joystick, .action)::before {
+  content: ""; position: absolute; inset: -2px; border-radius: inherit; pointer-events: none;
+  box-shadow: inset 0 0 0 3px var(--control), 0 0 22px var(--control);
+  background: color-mix(in srgb, var(--control) 24%, transparent);
   animation: warning .46s ease-in-out infinite;
 }
 .control.down .control-buttons { opacity: .38; }
@@ -247,7 +258,7 @@ body.in-game main { padding: 0; }
   37%, 56% { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .control.near::before { animation: none; opacity: .85; }
+  .control.near :is(.joystick, .action)::before { animation: none; opacity: .85; }
 }
 .ghost-game .arena { grid-template: minmax(0, 1fr) auto / 1fr; }
 .ghost-game .board, .ghost-game .control { grid-area: auto; }

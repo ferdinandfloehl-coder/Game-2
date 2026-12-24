@@ -7,7 +7,6 @@ const hunterKeys = [
   ['KeyT', 'KeyG', 'KeyB', 'KeyH', 'KeyY'],
   ['KeyI', 'KeyJ', 'KeyK', 'KeyL', 'KeyO'],
 ];
-const hunterDash = ['KeyQ', 'Slash', 'KeyR', 'KeyU'];
 const ghostKeys = ['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'Space'];
 const ghostAlt = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'];
 
@@ -44,28 +43,43 @@ export function createControls(container, template, role, index, changed, { dash
     const actionName = isHost ? 'Licht' : 'Greifen';
     panel.style.setProperty('--control', color);
     panel.querySelector('.player-name').textContent = name;
-    panel.querySelector('.action-name').textContent = actionName;
+    const actionLabel = panel.querySelector('.action-name');
+    actionLabel.textContent = actionName;
+    actionLabel.hidden = isHost;
+    const buttonCharge = panel.querySelector('.button-charge');
+    buttonCharge.hidden = !isHost;
+    if (isHost) {
+      panel.querySelector('.control-title').classList.add('visually-hidden');
+      panel.querySelector('.meter-row').classList.add('visually-hidden');
+    }
     panel.querySelector('.range-legend').hidden = isHost;
 
     const stick = panel.querySelector('.joystick');
     const knob = stick.firstElementChild;
     const action = panel.querySelector('.action');
     action.setAttribute('aria-label', name + ' · ' + (isHost ? 'Taschenlampe halten' : 'Greifen'));
-    const dash = panel.querySelector('.dash');
-    const dashValue = dash.querySelector('.dash-value');
-    const dashName = isHost ? 'Dash' : 'Sprint';
-    dashValue.textContent = dashName;
-    dash.hidden = !dashEnabled;
-    panel.classList.toggle('has-dash', dashEnabled);
-    dash.setAttribute('aria-label', name + ' · ' + dashName);
-    const dashKey = isHost ? hunterDash[id] : 'ShiftLeft';
-    dash.setAttribute('aria-keyshortcuts', dashKey.startsWith('Key') ? dashKey.slice(3) : (isHost ? '/' : 'Shift'));
+    const dashButton = panel.querySelector('.dash');
+    const dash = dashEnabled ? dashButton : null;
+    const dashValue = dash?.querySelector('.dash-value');
+    if (dash) {
+      dash.hidden = false;
+      panel.classList.add('has-dash');
+      dash.setAttribute('aria-label', name + ' · Sprint');
+      dash.setAttribute('aria-keyshortcuts', 'Shift');
+    } else {
+      dashButton.remove();
+    }
     const meter = panel.querySelector('.meter');
     meter.setAttribute('aria-valuenow', '100');
     meter.setAttribute('aria-label', name + ' · ' + (isHost ? 'Akku' : 'Energie'));
+    const percent = panel.querySelector('.meter-text');
+    if (isHost) {
+      percent.id = 'hunter-charge-' + id;
+      action.setAttribute('aria-describedby', percent.id);
+    }
 
     const player = {
-      panel, meter, action, dash, dashValue, dashName, dashKey, vector: { x: 0, y: 0 }, pressed: false, keyboardAction: false,
+      panel, meter, percent, action, buttonCharge, dash, dashValue, vector: { x: 0, y: 0 }, pressed: false, keyboardAction: false,
       layout: isHost ? hunterKeys[id] : ghostKeys, alternate: isHost ? null : ghostAlt,
     };
     let stickPointer = null;
@@ -125,17 +139,19 @@ export function createControls(container, template, role, index, changed, { dash
       });
     }
 
-    player.requestDash = () => {
-      if (dashEnabled && dash.getAttribute('aria-disabled') !== 'true') onDash(id);
-    };
-    dash.addEventListener('pointerdown', event => {
-      if (event.button !== 0) return;
-      event.preventDefault();
-      player.requestDash();
-    });
-    dash.addEventListener('click', event => {
-      if (event.detail === 0) player.requestDash();
-    });
+    if (dash) {
+      player.requestDash = () => {
+        if (dash.getAttribute('aria-disabled') !== 'true') onDash();
+      };
+      dash.addEventListener('pointerdown', event => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        player.requestDash();
+      });
+      dash.addEventListener('click', event => {
+        if (event.detail === 0) player.requestDash();
+      });
+    }
 
     player.clear = () => {
       if (stickPointer !== null && stick.hasPointerCapture(stickPointer)) stick.releasePointerCapture(stickPointer);
@@ -149,17 +165,15 @@ export function createControls(container, template, role, index, changed, { dash
     };
 
     player.label = panel.querySelector('.player-alert');
-    player.percent = panel.querySelector('.meter-text');
     container.append(panel);
     return player;
   });
 
   function onKey(event) {
     if (event.type === 'keydown' && (event.target.closest('input, button, a') || event.metaKey || event.ctrlKey || event.altKey)) return;
-    const dashed = dashEnabled && players.find(player => player.dashKey === event.code);
-    if (dashed && event.type === 'keydown') {
+    if (dashEnabled && event.type === 'keydown' && event.code === 'ShiftLeft') {
       event.preventDefault();
-      if (!event.repeat) dashed.requestDash();
+      if (!event.repeat) players[0].requestDash();
       return;
     }
     if (!players.some(player => player.layout.includes(event.code) || player.alternate?.includes(event.code))) return;
@@ -196,16 +210,17 @@ export function createControls(container, template, role, index, changed, { dash
         player.action.classList.toggle('ready', Boolean(!isHost && actor?.canGrab));
         player.panel.classList.toggle('down', isHost ? Boolean(actor?.down) : !actor);
         if (player.label.textContent !== label) player.label.textContent = label;
-        if (dashEnabled) {
+        if (player.dash) {
           const wait = actor?.dashCooldown ?? 0;
           const ready = Boolean(actor && !actor.down && wait === 0);
-          const text = wait > 0 ? (Math.ceil(wait * 10) / 10).toFixed(1).replace('.', ',') + ' s' : player.dashName;
+          const text = wait > 0 ? (Math.ceil(wait * 10) / 10).toFixed(1).replace('.', ',') + ' s' : 'Sprint';
           if (player.dashValue.textContent !== text) player.dashValue.textContent = text;
           if (player.dash.getAttribute('aria-disabled') !== String(!ready)) player.dash.setAttribute('aria-disabled', String(!ready));
           player.dash.classList.toggle('active', Boolean(actor?.dashing));
         }
         if (player.percent.textContent !== value + '%') {
           player.percent.textContent = value + '%';
+          if (isHost) player.buttonCharge.textContent = value + '%';
           player.meter.setAttribute('aria-valuenow', value);
           player.meter.firstElementChild.style.width = value + '%';
         }

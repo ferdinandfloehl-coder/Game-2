@@ -4,8 +4,8 @@ export const WORLD_SETTING_GROUPS = {
     beamWidth: { label: 'Lichtkegelbreite', min: 12, max: 110, step: 1, value: 38, unit: '°' },
     beamDrain: { label: 'Akkuverbrauch', min: 4, max: 38, step: 1, value: 16, unit: '%/s' },
   },
-  'Sicht und Gewitter': {
-    viewRange: { label: 'Sicht im Dunkeln', min: 1, max: 9, step: 0.1, value: 3.2, unit: 'Feld' },
+  'Runde und Gewitter': {
+    roundSeconds: { label: 'Rundendauer', min: 30, max: 600, step: 15, value: 180, unit: 's' },
     lightningEvery: { label: 'Blitze im Schnitt alle', min: 0, max: 80, step: 5, value: 25, unit: 's', off: true },
     lightningDuration: { label: 'Dauer eines Blitzes', min: 0.2, max: 1.4, step: 0.05, value: 0.45, unit: 's' },
   },
