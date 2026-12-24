@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AppState, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppState, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, Vibration, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
@@ -7,11 +7,21 @@ import { useKeepAwake } from 'expo-keep-awake';
 import { StatusBar } from 'expo-status-bar';
 import { pairFromFields, pairFromQR, PLAYERS } from './pairing';
 import { useCompanion } from './useCompanion';
+import { playWarningPattern, warningPattern } from './vibration-pattern';
 
 const color = { background: '#0d1219', panel: '#191f2a', line: '#374459', text: '#eff3fa', muted: '#b2bdcc', amber: '#ffd073' };
 
-function pulse(level) {
-  return Haptics.impactAsync(level === 2 ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Medium);
+const vibrationModes = [
+  { id: 'system', label: 'Kräftig' },
+  { id: 'impact', label: 'Kurze Impulse' },
+];
+
+async function pulse(mode, level) {
+  if (mode === 'system') {
+    Vibration.vibrate();
+    return;
+  }
+  await Haptics.impactAsync(level === 2 ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Medium);
 }
 
 function KeepScreenOn() {
@@ -44,33 +54,38 @@ function Companion() {
   const [error, setError] = useState('');
   const [active, setActive] = useState(AppState.currentState !== 'background');
   const [scanning, setScanning] = useState(false);
+  const [mode, setMode] = useState('system');
+  const [test, setTest] = useState(null);
   const [permission, requestPermission] = useCameraPermissions();
   const scanLocked = useRef(false);
   const signal = useCompanion(pairing, active);
 
   useEffect(() => {
-    const listener = AppState.addEventListener('change', state => setActive(state === 'active'));
+    const listener = AppState.addEventListener('change', state => {
+      setActive(state === 'active');
+      if (state !== 'active') setTest(null);
+    });
     return () => listener.remove();
   }, []);
 
+  const liveLevel = active && !scanning && !test && signal.phase === 'playing' ? signal.level : 0;
   useEffect(() => {
-    if (!active || signal.phase !== 'playing' || !signal.level) return;
-    const level = signal.level;
-    let second;
-    function beat() {
-      pulse(level).catch(() => {});
-      if (level === 2) second = setTimeout(() => pulse(2).catch(() => {}), 145);
-    }
-    beat();
-    const repeat = setInterval(beat, level === 2 ? 540 : 1150);
-    return () => {
-      clearInterval(repeat);
-      clearTimeout(second);
-    };
-  }, [active, signal.phase, signal.level]);
+    if (!liveLevel) return;
+    return playWarningPattern(warningPattern(mode, liveLevel), () => pulse(mode, liveLevel).catch(() => {}));
+  }, [liveLevel, mode]);
+
+  useEffect(() => {
+    if (!active || scanning || !test) return;
+    const play = () => pulse(mode, test.level).catch(() => {
+      setError('Das iPhone konnte die Vibration nicht starten.');
+      setTest(null);
+    });
+    return playWarningPattern(warningPattern(mode, test.level), play, () => setTest(null));
+  }, [active, mode, scanning, test]);
 
   async function beginScan() {
     setError('');
+    setTest(null);
     try {
       const current = permission?.granted ? permission : await requestPermission();
       if (!current.granted) {
@@ -109,16 +124,9 @@ function Companion() {
     }
   }
 
-  async function testPulse(level) {
-    try {
-      await pulse(level);
-      if (level === 2) {
-        await new Promise(resolve => setTimeout(resolve, 145));
-        await pulse(2);
-      }
-    } catch {
-      setError('Das iPhone konnte den Vibrationsimpuls nicht starten.');
-    }
+  function testPulse(level) {
+    setError('');
+    setTest({ level });
   }
 
   const selected = PLAYERS[pairing?.player ?? player];
@@ -187,7 +195,17 @@ function Companion() {
             )}
             {errorText ? <Text style={styles.error} accessibilityRole="alert">{errorText}</Text> : null}
             <View style={styles.tests}>
-              <Text style={styles.label}>Vibration am iPhone testen</Text>
+              <Text style={styles.label}>Vibration</Text>
+              <View style={styles.modeButtons}>
+                {vibrationModes.map(option => (
+                  <Pressable key={option.id} accessibilityRole="button"
+                    accessibilityState={{ selected: option.id === mode }}
+                    onPress={() => { setTest(null); setMode(option.id); }}
+                    style={[styles.modeButton, option.id === mode && styles.modeSelected]}>
+                    <Text style={[styles.modeLabel, option.id === mode && styles.modeSelectedLabel]}>{option.label}</Text>
+                  </Pressable>
+                ))}
+              </View>
               <View style={styles.testButtons}>
                 <Action onPress={() => testPulse(1)} secondary>Warnung</Action>
                 <Action onPress={() => testPulse(2)} secondary>Alarm</Action>
@@ -219,6 +237,12 @@ const styles = StyleSheet.create({
   input: { minHeight: 48, borderRadius: 8, borderWidth: 1, borderColor: color.line, color: color.text,
     fontSize: 19, paddingHorizontal: 11 },
   tests: { gap: 9 },
+  modeButtons: { flexDirection: 'row', gap: 8 },
+  modeButton: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: color.line, borderRadius: 9, backgroundColor: color.panel },
+  modeSelected: { backgroundColor: color.amber, borderColor: color.amber },
+  modeLabel: { color: color.text, fontSize: 14, fontWeight: '800', textAlign: 'center' },
+  modeSelectedLabel: { color: color.background },
   testButtons: { flexDirection: 'row', gap: 8 },
   signal: { minHeight: 174, borderWidth: 2, borderRadius: 16, backgroundColor: color.panel,
     justifyContent: 'center', alignItems: 'center', padding: 15, gap: 6 },

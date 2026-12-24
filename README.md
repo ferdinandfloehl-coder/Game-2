@@ -27,7 +27,7 @@ Ein Geist sieht das ganze Feld, bleibt für Jäger im Dunkeln verborgen und kann
 
 Die separate Expo-Begleit-App unter [companion](companion/) empfängt die zwei Warnstufen pro Spielerfarbe. Eine laufende Runde braucht bis zu vier Begleitgeräte nur dann, wenn ihr für alle Jäger Vibration möchtet. Die Geister treten weiterhin unter `/geist` bei.
 
-1. In der Haptik-App auf dem iPhone **Warnung** und **Alarm** testen.
+1. In der Haptik-App auf dem iPhone **Kräftig** oder **Kurze Impulse** auswählen und **Warnung** und **Alarm** testen. **Kräftig** nutzt die längere Systemvibration.
 2. In der iPad-Lobby **Vibration koppeln** öffnen und die Spielerfarbe wählen.
 3. Den QR-Code in der Haptik-App scannen oder Raumcode, Farbe und Koppelcode eingeben. Sobald die App mit der Farbe verbunden ist, das iPhone während der Runde geöffnet lassen.
 

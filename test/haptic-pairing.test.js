@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { warningPattern } from '../companion/vibration-pattern.js';
 import { pairFromFields, pairFromQR, pairRequest, readMessage } from '../companion/pairing.js';
 
 test('A pairing QR and manual entry produce the same authenticated connection', () => {
@@ -50,4 +51,14 @@ test('The Expo Go launch manifest serves the matching iOS bundle', async () => {
   const bundle = request(new URL(manifest.launchAsset.url).pathname).body;
   assert.ok(Buffer.isBuffer(bundle) && bundle.length > 100_000);
   assert.match(bundle.toString(), /Nachtwache Haptik/);
+});
+
+test('Strong warning and alarm pulses remain distinct without overlapping system vibrations', () => {
+  const warning = warningPattern('system', 1);
+  const alarm = warningPattern('system', 2);
+  assert.equal(warning.secondAt, null);
+  assert.ok(alarm.secondAt > warning.finishAfter);
+  assert.ok(alarm.repeatAfter > alarm.finishAfter);
+  assert.ok(warning.repeatAfter > warning.finishAfter);
+  assert.ok(alarm.finishAfter > warningPattern('impact', 2).finishAfter);
 });
