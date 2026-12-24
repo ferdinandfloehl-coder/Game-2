@@ -53,6 +53,7 @@ export function createControls(container, template, role, index, changed, { dash
       panel.querySelector('.meter-row').classList.add('visually-hidden');
     }
     panel.querySelector('.range-legend').hidden = isHost;
+    const cornerWarning = panel.querySelector('.corner-warning');
 
     const stick = panel.querySelector('.joystick');
     const knob = stick.firstElementChild;
@@ -79,7 +80,7 @@ export function createControls(container, template, role, index, changed, { dash
     }
 
     const player = {
-      panel, meter, percent, action, buttonCharge, dash, dashValue, vector: { x: 0, y: 0 }, pressed: false, keyboardAction: false,
+      panel, meter, percent, action, buttonCharge, cornerWarning, dash, dashValue, vector: { x: 0, y: 0 }, pressed: false, keyboardAction: false,
       layout: isHost ? hunterKeys[id] : ghostKeys, alternate: isHost ? null : ghostAlt,
     };
     let stickPointer = null;
@@ -87,7 +88,7 @@ export function createControls(container, template, role, index, changed, { dash
 
     function updateStick(event) {
       const bounds = stick.getBoundingClientRect();
-      const range = bounds.width * 0.39;
+      const range = Math.min(bounds.width, bounds.height) * 0.39;
       const x = (event.clientX - bounds.left - bounds.width / 2) / range;
       const y = (event.clientY - bounds.top - bounds.height / 2) / range;
       const length = Math.max(1, Math.hypot(x, y));
@@ -207,6 +208,9 @@ export function createControls(container, template, role, index, changed, { dash
             actor.dashing ? 'Sprint' : actor.canGrab ? 'In Griffweite' : actor.cooldown > 0 ? 'Griff lädt' : '');
         player.panel.classList.toggle('warning', isHost && level > 0);
         player.panel.classList.toggle('near', isHost && level === 2);
+        player.cornerWarning.hidden = !isHost || level === 0;
+        const warningText = level === 2 ? 'GEIST SEHR NAH' : 'GEIST NAH';
+        if (player.cornerWarning.textContent !== warningText) player.cornerWarning.textContent = warningText;
         player.action.classList.toggle('ready', Boolean(!isHost && actor?.canGrab));
         player.panel.classList.toggle('down', isHost ? Boolean(actor?.down) : !actor);
         if (player.label.textContent !== label) player.label.textContent = label;

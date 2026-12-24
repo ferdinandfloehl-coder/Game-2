@@ -379,3 +379,82 @@ body.in-game main { padding: 0; }
   .ghost-game .has-dash .action { width: 63px; font-size: .73rem; }
   .ghost-game .dash { min-width: 55px; min-height: 44px; font-size: .69rem; }
 }
+
+.game .filled-corners .control {
+  width: var(--corner-width);
+  height: var(--corner-height);
+}
+.game .filled-corners .control-buttons {
+  display: grid;
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, .96fr);
+  gap: 6px;
+  height: 100%;
+}
+.game .filled-corners .joystick, .game .filled-corners .action, .game .filled-corners .control-actions {
+  width: 100%; height: 100%; min-width: 0;
+}
+.game .filled-corners .joystick {
+  aspect-ratio: auto;
+  border-radius: clamp(12px, 2vw, 22px);
+  border-color: transparent;
+  background: color-mix(in srgb, var(--control) 7%, #151923);
+}
+.game .filled-corners .joystick::after {
+  content: ""; grid-area: 1 / 1; position: absolute;
+  width: min(94%, calc(var(--corner-height) - 6px)); aspect-ratio: 1;
+  border-radius: 50%; border: 2px solid var(--control-line);
+  background: radial-gradient(circle, var(--control-mix) 40%, #171b24 41%, #171b24 62%, var(--control-mix) 63%);
+  pointer-events: none;
+}
+.game .filled-corners .stick-knob {
+  position: relative; z-index: 1;
+  width: min(45%, calc(var(--corner-height) * .43));
+}
+.game .filled-corners .action-symbol {
+  width: clamp(19px, 3vw, 38px); height: clamp(23px, 3.2vw, 41px);
+}
+.game .filled-corners .button-charge { font-size: clamp(.82rem, 1.5vw, 1.2rem); }
+.control.warning::before {
+  content: ""; z-index: -1; position: absolute; pointer-events: none; inset: -4px;
+  border: 2px solid var(--control); border-radius: 24px;
+  background: var(--control-line); box-shadow: 0 0 22px var(--control);
+  opacity: .8;
+}
+.control.near::before {
+  background: var(--control); box-shadow: 0 0 34px 3px var(--control);
+  animation: warning .46s linear infinite;
+}
+.control.warning .joystick::after { border-color: var(--control); }
+.control.warning .action:not(.active) { background: color-mix(in srgb, var(--control) 36%, #161a23); }
+.control.near :is(.joystick, .action)::before {
+  z-index: 2;
+  background: color-mix(in srgb, var(--control) 51%, transparent);
+}
+.corner-warning {
+  position: absolute; z-index: 3; left: 50%; bottom: 4px; transform: translateX(-50%);
+  padding: 3px 7px; border-radius: 5px; background: var(--control); color: #080e17;
+  font-size: clamp(.58rem, 1.02vw, .83rem); font-weight: 900; line-height: 1.1;
+  white-space: nowrap; pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .control.near::before { animation: none; opacity: .85; }
+}
+
+.haptic-entry { width: 100%; justify-content: space-between; margin-bottom: 15px; }
+#haptic-count { color: var(--accent); font: 800 .85rem ui-monospace, monospace; }
+.haptic-sheet {
+  width: min(425px, calc(100vw - 28px)); max-height: 94dvh;
+  padding: 0; color: var(--text); background: #171d28; border-color: #455369;
+}
+.haptic-sheet::backdrop { background: #080b12bc; }
+.haptic-body { display: grid; gap: 10px; padding: 16px; }
+.haptic-body select {
+  min-height: 42px; padding: 6px 9px; color: var(--text); background: #131821;
+  border: 1px solid #455369; border-radius: 8px;
+}
+.haptic-body p { font-size: .88rem; }
+.haptic-body img { display: block; justify-self: center; border-radius: 9px; }
+.haptic-codes { display: grid; gap: 8px; grid-template-columns: repeat(2, 1fr); text-align: center; }
+.haptic-codes span { color: var(--muted); font-size: .8rem; }
+.haptic-codes strong { display: block; color: var(--accent); font: 800 1.15rem ui-monospace, monospace; letter-spacing: .08em; }
+#haptic-status { text-align: center; color: #8de5ba; font-weight: 750; }

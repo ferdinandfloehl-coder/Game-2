@@ -1,6 +1,7 @@
 import { assets } from './assets/config.js';
 import { createBoard } from './board.js';
 import { createControls } from './controls.js';
+import { createHapticPairing } from './haptic-pairing.js';
 import { createDiagnostics } from './diagnostics.js';
 import { DASH_MODES, DEFAULT_DASH_MODE, normalizeMovement } from './movement.js';
 import { createSettingsPanel } from './settings-panel.js';
@@ -61,7 +62,10 @@ const diagnostics = createDiagnostics(send, () => ({
 const screens = ['landing', 'join', 'host-lobby', 'ghost-lobby', 'game'];
 function show(id) {
   for (const screen of screens) $(screen).hidden = screen !== id;
-  if (id !== 'host-lobby' && settingsPanel.open) settingsPanel.close();
+  if (id !== 'host-lobby') {
+    if (settingsPanel.open) settingsPanel.close();
+    hapticPairing.close();
+  }
   const playing = id === 'game';
   document.body.classList.toggle('in-game', playing);
   const target = $(playing ? 'game-tools' : 'top-actions');
@@ -132,6 +136,8 @@ function connect() {
     const message = JSON.parse(event.data);
     if (message.type === 'pong') {
       diagnostics.pong(message);
+    } else if (message.type === 'haptic-invite' && role === 'host') {
+      hapticPairing.invite(message);
     } else if (message.type === 'joined') {
       joined = true;
       room = message.room;
@@ -156,6 +162,7 @@ function connect() {
   });
   live.addEventListener('close', event => {
     joined = false;
+    hapticPairing.roomChanged(room, false);
     diagnostics.setRound(false);
     diagnostics.networkStatus(false, { code: event.code, reason: event.reason });
     controls?.reset();
@@ -187,6 +194,7 @@ function renderLobby() {
   resetGame();
   if (role === 'host') {
     show('host-lobby');
+    hapticPairing.roomChanged(room, joined);
     movement = normalizeMovement(room.movement);
     world = normalizeWorldSettings(room.world);
     dashMode = room.dashMode ?? DEFAULT_DASH_MODE;
@@ -351,6 +359,7 @@ function playWarning(player, warning) {
   }
 }
 
+const hapticPairing = createHapticPairing(send);
 const settingsPanel = createSettingsPanel(
   () => ({ movement, world, dashMode }),
   settings => {

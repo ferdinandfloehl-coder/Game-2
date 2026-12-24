@@ -1,0 +1,23 @@
+{
+  "expo": {
+    "name": "Nachtwache Haptik",
+    "slug": "nachtwache-haptik",
+    "version": "0.1.0",
+    "scheme": "nachtwache",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.ferdinandfloehl.nachtwachehaptik"
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Nachtwache scannt den Koppelcode für deine Spielerfarbe.",
+          "recordAudioAndroid": false
+        }
+      ]
+    ]
+  }
+}

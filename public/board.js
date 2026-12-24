@@ -112,6 +112,14 @@ function drawActor(ctx, actor, kind, color, current) {
   ctx.translate(x, y);
   ctx.globalAlpha = down ? .62 : 1;
 
+  if (actor.warning > 0) {
+    ctx.strokeStyle = actor.warning === 2 ? color : color + '88';
+    ctx.lineWidth = actor.warning === 2 ? .11 : .065;
+    ctx.beginPath();
+    ctx.arc(0, 0, actor.warning === 2 ? .77 : .62, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
   if (down && actor.rescue > 0) {
     ctx.strokeStyle = '#dbf0ee';
     ctx.lineWidth = .10;
@@ -316,15 +324,38 @@ export function createBoard(canvas, map, role, localId, { controlContainer, onFr
   refreshArt();
   if (mapArt && !mapArt.complete) mapArt.addEventListener('load', refreshArt);
 
+  const arena = board.parentElement;
+
+  function sizeCornerControls(area, controls) {
+    if (!map.cornerCutouts || controls.length !== 4) return;
+    const scale = fitMap(map, area, []);
+    const left = area.left + (area.width - map.width * scale) / 2;
+    const top = area.top + (area.height - map.height * scale) / 2;
+    const innerLeft = left + map.cornerCutouts.width * scale;
+    const innerTop = top + map.cornerCutouts.height * scale;
+    const innerRight = left + (map.width - map.cornerCutouts.width) * scale;
+    const innerBottom = top + (map.height - map.cornerCutouts.height) * scale;
+    const boxes = controls.map(control => control.getBoundingClientRect());
+    const gap = 11;
+    const width = Math.floor(Math.min(innerLeft - boxes[0].left, boxes[1].right - innerRight,
+      innerLeft - boxes[2].left, boxes[3].right - innerRight) - gap);
+    const height = Math.floor(Math.min(innerTop - boxes[0].top, innerTop - boxes[1].top,
+      boxes[2].bottom - innerBottom, boxes[3].bottom - innerBottom) - gap);
+    const roomy = width >= 112 && height >= 56;
+    arena.style.setProperty('--corner-width', roomy ? width + 'px' : '');
+    arena.style.setProperty('--corner-height', roomy ? height + 'px' : '');
+    arena.classList.toggle('filled-corners', roomy);
+  }
+
   function resize() {
     const bounds = board.getBoundingClientRect();
     const area = {
       left: bounds.left + board.clientLeft, top: bounds.top + board.clientTop,
       width: board.clientWidth, height: board.clientHeight,
     };
-    const cards = role === 'host' && controlContainer
-      ? Array.from(controlContainer.children, control => control.getBoundingClientRect()) : [];
-    const cssScale = fitMap(map, area, cards);
+    const controls = role === 'host' && controlContainer ? Array.from(controlContainer.children) : [];
+    sizeCornerControls(area, controls);
+    const cssScale = fitMap(map, area, controls.map(control => control.getBoundingClientRect()));
     if (cssScale <= 0) return;
 
     const width = Math.round(map.width * cssScale);
@@ -349,7 +380,7 @@ export function createBoard(canvas, map, role, localId, { controlContainer, onFr
       const current = next[index];
       return actor.id === current.id && actor.x === current.x && actor.y === current.y &&
         actor.angle === current.angle && actor.lit === current.lit &&
-        actor.down === current.down && actor.rescue === current.rescue &&
+        actor.down === current.down && actor.rescue === current.rescue && actor.warning === current.warning &&
         actor.dashing === current.dashing && (!actor.dashing || actor.dashAngle === current.dashAngle);
     });
   }
@@ -415,6 +446,9 @@ export function createBoard(canvas, map, role, localId, { controlContainer, onFr
     },
     destroy() {
       observer.disconnect();
+      arena.style.removeProperty('--corner-width');
+      arena.style.removeProperty('--corner-height');
+      arena.classList.remove('filled-corners');
       mapArt?.removeEventListener('load', refreshArt);
       cancelAnimationFrame(frame);
     },

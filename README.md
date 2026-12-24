@@ -23,6 +23,16 @@ Die Jäger bewegen sich mit ihren farbigen Joysticks. Die Lichttaste leuchtet, s
 
 Ein Geist sieht das ganze Feld, bleibt für Jäger im Dunkeln verborgen und kann Jäger aus kurzer Distanz mit „Greifen“ ausschalten. Licht macht Geister sichtbar, verlangsamt sie und schwächt sie. Die Jäger gewinnen, wenn sie alle Geister vertreiben oder bis zum Rundenende durchhalten. Die Geister gewinnen, wenn alle Jäger ausgeschaltet sind.
 
+## Haptik am iPhone
+
+Die separate Expo-Begleit-App unter [companion](companion/) empfängt die zwei Warnstufen pro Spielerfarbe. Eine laufende Runde braucht bis zu vier Begleitgeräte nur dann, wenn ihr für alle Jäger Vibration möchtet. Die Geister treten weiterhin unter `/geist` bei.
+
+1. In der Haptik-App auf dem iPhone **Warnung** und **Alarm** testen.
+2. In der iPad-Lobby **Vibration koppeln** öffnen und die Spielerfarbe wählen.
+3. Den QR-Code in der Haptik-App scannen oder Raumcode, Farbe und Koppelcode eingeben. Sobald die App mit der Farbe verbunden ist, das iPhone während der Runde geöffnet lassen.
+
+Öffne auf dem iPhone `/haptik-app` am Spielserver und starte die App mit Expo Go. Dieser Test benötigt kein Apple-Entwicklerkonto. Die eigene installierbare App braucht einen von Apple signierten Build. Im Projektordner `companion/` kann mit `npm ci` und `npm run verify:ios` das iOS-Bundle überprüft werden. `npm run package:preview` aktualisiert das versionsgebundene JavaScript-Paket für `/haptik-app`. In iOS kann der Stromsparmodus die Haptik unterdrücken.
+
 ## Tempo und Diagnose
 
 Öffne in der iPad-Lobby **Spieleinstellungen**, um Lauf- und Schwenktempo, Reichweite und Breite des Lichtkegels, Akkuverbrauch, Rundendauer, Blitzintervall und Blitzdauer sowie Geister-Sprint, Griffweite und Warnkreise einzustellen. Mit **Für die nächste Runde übernehmen** gelten die Werte für den ganzen Raum.

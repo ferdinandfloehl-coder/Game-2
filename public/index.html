@@ -45,6 +45,9 @@
         <button id="open-settings" class="button subtle settings-entry" type="button" aria-haspopup="dialog">
           <span><strong>Spieleinstellungen</strong><small>Runde, Tempo, Licht und Geister</small></span><span aria-hidden="true">→</span>
         </button>
+        <button id="open-haptics" class="button subtle haptic-entry" type="button" aria-haspopup="dialog">
+          <span>Vibration koppeln</span><span id="haptic-count">0/4</span>
+        </button>
         <fieldset id="ghost-count">
           <legend>Geister pro Runde</legend>
           <div class="segmented">
@@ -123,6 +126,30 @@
     </form>
   </dialog>
 
+  <dialog id="haptic-pairing" class="panel haptic-sheet" aria-labelledby="haptic-title">
+    <header class="settings-header">
+      <h2 id="haptic-title">Vibration koppeln</h2>
+      <button id="close-haptics" class="button subtle" type="button">Schließen</button>
+    </header>
+    <div class="haptic-body">
+      <label for="haptic-player">Spielerfarbe</label>
+      <select id="haptic-player">
+        <option value="0">Jäger 1 · Grün</option>
+        <option value="1">Jäger 2 · Orange</option>
+        <option value="2">Jäger 3 · Blau</option>
+        <option value="3">Jäger 4 · Rosa</option>
+      </select>
+      <p>Scanne den QR-Code in der Haptik-App oder gib Raum- und Koppelcode ein.</p>
+      <a class="button subtle" href="/haptik-app" target="_blank" rel="noopener">Haptik-App öffnen</a>
+      <img id="haptic-qr" width="180" height="180" alt="QR-Code zum Koppeln des iPhones" hidden>
+      <div id="haptic-codes" class="haptic-codes" hidden>
+        <span>Raumcode <strong id="haptic-code"></strong></span>
+        <span>Koppelcode <strong id="haptic-pin"></strong></span>
+      </div>
+      <p id="haptic-status" role="status"></p>
+    </div>
+  </dialog>
+
   <aside id="diagnostics" class="diagnostics panel" aria-labelledby="diagnostic-title" hidden>
     <div class="diagnostic-header">
       <h2 id="diagnostic-title">Spieldiagnose</h2>
@@ -151,6 +178,7 @@
       <p class="range-legend" hidden>
         <span class="outer-range">Warnkreis</span><span class="inner-range">Alarmkreis</span>
       </p>
+      <span class="corner-warning" aria-hidden="true" hidden></span>
       <div class="control-buttons">
         <div class="joystick" aria-hidden="true"><span class="stick-knob"></span></div>
         <div class="control-actions">
