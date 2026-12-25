@@ -308,6 +308,19 @@ test('Geistervilla wall pixels block actors and light while doorways and spawns 
   assert.equal(canSee(map, at(520, 100), at(600, 100)), false);
   assert.equal(canSee(map, at(520, 149), at(600, 149)), true);
   for (let x = 520; x <= 600; x++) assert.ok(standsAt(x, 149));
+  assert.equal(standsAt(553, 160), true);
+
+  assert.equal(map.doorways.length, 24);
+  for (const { area: [x, y, width, height] } of map.doorways) {
+    const horizontal = width > height;
+    for (const offset of [-.25, 0, .25]) {
+      for (let step = -.2; step <= (horizontal ? height : width) + .2; step += .05) {
+        const px = horizontal ? x + width / 2 + offset : x + step;
+        const py = horizontal ? y + step : y + height / 2 + offset;
+        assert.ok(canStand(map, px, py), `Doorway blocked at ${px}, ${py}`);
+      }
+    }
+  }
 
   const round = createRound(map, 2, () => .5);
   assert.equal(round.hunters[0].x, 935 / 40);

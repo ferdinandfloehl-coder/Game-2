@@ -37,7 +37,7 @@ function showForm() {
 
 function stop(message) {
   pairing = undefined;
-  audio?.close()?.catch(() => {});
+  audio?.close();
   audio = undefined;
   stopTimers();
   const old = socket;
@@ -126,7 +126,10 @@ form.addEventListener('submit', async event => {
   }
   $('activate-speaker').disabled = true;
   status('Lade den Warnton …');
-  audio = createWarningAudio({ players: [player] });
+  audio = createWarningAudio({
+    players: [player],
+    onBlocked: () => stop('Der Browser hat den Ton gestoppt. Tippe erneut auf „Ton aktivieren“.'),
+  });
   try {
     await audio.enable();
     pairing = { code, pin, player };
@@ -137,11 +140,11 @@ form.addEventListener('submit', async event => {
 });
 
 $('test-speaker').addEventListener('click', async () => {
+  if (!pairing) return;
   try {
-    await audio.enable();
-    if (pairing) audio.test(pairing.player);
+    await audio.enable(pairing.player);
   } catch {
-    status('Der Ton konnte nicht gestartet werden.');
+    stop('Der Ton konnte nicht gestartet werden. Tippe erneut auf „Ton aktivieren“.');
   }
 });
 $('close-speaker').addEventListener('click', () => stop('Die Box ist getrennt.'));

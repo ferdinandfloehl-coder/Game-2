@@ -31,7 +31,8 @@ let inputs = [];
 let lastInput = '';
 let noticeTimer;
 let soundOn = false;
-const warningAudio = createWarningAudio({ stereo: true });
+let audioRequest = 0;
+const warningAudio = createWarningAudio({ onBlocked: soundBlocked });
 const movementKey = 'nachtwache:movement';
 let savedMovement;
 let savedWorld;
@@ -69,7 +70,7 @@ function show(id) {
   const playing = id === 'game';
   document.body.classList.toggle('in-game', playing);
   const target = $(playing ? 'game-tools' : 'top-actions');
-  if (diagnosticButton.parentElement !== target) target.prepend($('sound'), diagnosticButton);
+  if (diagnosticButton.parentElement !== target) target.prepend($('sound'), $('sound-test'), diagnosticButton);
 }
 
 function notice(text) {
@@ -237,9 +238,13 @@ function renderLobby() {
 }
 
 function updateInputs(values) {
-  const actionChanged = values.some((value, index) => value.action !== (inputs[index]?.action ?? false));
+  const changed = values.some((value, index) => {
+    const previous = inputs[index];
+    return value.action !== (previous?.action ?? false) ||
+      Boolean(value.x || value.y) !== Boolean(previous?.x || previous?.y);
+  });
   inputs = values;
-  if (actionChanged) publishInput();
+  if (changed) publishInput();
 }
 
 function publishInput(refresh = false) {
@@ -311,21 +316,30 @@ function renderState(state) {
   }
 }
 
-async function setAudio(on) {
-  soundOn = on;
-  if (on) {
-    try {
-      await warningAudio.enable();
-    } catch {
-      soundOn = false;
-      warningAudio.disable();
-      notice('Der iPad-Ton konnte nicht gestartet werden.');
-    }
-  } else {
-    warningAudio.disable();
-  }
+function showAudioState() {
   $('sound').textContent = soundOn ? 'Ton aus' : 'Ton aktivieren';
   $('sound').setAttribute('aria-pressed', String(soundOn));
+}
+
+function soundBlocked() {
+  audioRequest++;
+  soundOn = false;
+  warningAudio.disable();
+  showAudioState();
+  notice('Der Browser hat den Ton gestoppt. Tippe auf „Ton testen“, um ihn erneut zu starten.');
+}
+
+async function setAudio(on, test = false) {
+  const request = ++audioRequest;
+  soundOn = on;
+  showAudioState();
+  if (!on) return warningAudio.disable();
+  try {
+    const started = await warningAudio.enable(test ? 0 : undefined);
+    if (started && test && request === audioRequest) notice('Testton läuft über die aktuelle Audioausgabe des iPads.');
+  } catch {
+    if (request === audioRequest) soundBlocked();
+  }
 }
 
 const speakerPairing = createSpeakerPairing(send);
@@ -348,8 +362,10 @@ const settingsPanel = createSettingsPanel(
 
 $('code').value = requestedCode;
 $('sound').hidden = role !== 'host';
-$('sound').setAttribute('aria-pressed', 'false');
+$('sound-test').hidden = role !== 'host';
+showAudioState();
 $('sound').addEventListener('click', () => setAudio(!soundOn));
+$('sound-test').addEventListener('click', () => setAudio(true, true));
 $('create').addEventListener('click', () => {
   setAudio(true);
   send({ type: 'create', movement, world, dashMode });

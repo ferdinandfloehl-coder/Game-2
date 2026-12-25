@@ -12,6 +12,8 @@ const ghostAlt = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'];
 
 export function createControls(container, template, role, index, changed, { dashEnabled, onDash }) {
   const keys = new Set();
+  const pointerEvents = new AbortController();
+  const listener = { signal: pointerEvents.signal };
   const isHost = role === 'host';
   const colors = isHost ? HUNTER_COLORS : [GHOST_COLORS[index]];
 
@@ -84,9 +86,10 @@ export function createControls(container, template, role, index, changed, { dash
     };
     let stickPointer = null;
     let actionPointer = null;
+    let stickBounds;
 
     function updateStick(event) {
-      const bounds = stick.getBoundingClientRect();
+      const bounds = stickBounds;
       const range = Math.min(bounds.width, bounds.height) * 0.39;
       const x = (event.clientX - bounds.left - bounds.width / 2) / range;
       const y = (event.clientY - bounds.top - bounds.height / 2) / range;
@@ -96,36 +99,45 @@ export function createControls(container, template, role, index, changed, { dash
       publish();
     }
 
+    function capture(element, event) {
+      try {
+        element.setPointerCapture(event.pointerId);
+      } catch {
+        // The window listeners also follow touches outside the control.
+      }
+    }
+
     stick.addEventListener('pointerdown', event => {
-      if (stickPointer !== null || event.button !== 0) return;
+      if (stickPointer !== null || (event.pointerType !== 'touch' && event.button !== 0)) return;
       event.preventDefault();
       stickPointer = event.pointerId;
-      stick.setPointerCapture(stickPointer);
+      stickBounds = stick.getBoundingClientRect();
+      capture(stick, event);
       updateStick(event);
     });
-    stick.addEventListener('pointermove', event => {
+    window.addEventListener('pointermove', event => {
       if (event.pointerId === stickPointer) updateStick(event);
-    });
-    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-      stick.addEventListener(type, event => {
-        if (event.pointerId !== stickPointer) return;
+    }, listener);
+    function release(event) {
+      if (event.pointerId === stickPointer) {
         stickPointer = null;
         player.vector = { x: 0, y: 0 };
         knob.style.transform = '';
         publish();
-      });
-      action.addEventListener(type, event => {
-        if (event.pointerId !== actionPointer) return;
+      } else if (event.pointerId === actionPointer) {
         actionPointer = null;
         player.pressed = false;
         publish();
-      });
+      }
+    }
+    for (const type of ['pointerup', 'pointercancel']) {
+      window.addEventListener(type, release, listener);
     }
     action.addEventListener('pointerdown', event => {
-      if (actionPointer !== null || event.button !== 0) return;
+      if (actionPointer !== null || (event.pointerType !== 'touch' && event.button !== 0)) return;
       event.preventDefault();
       actionPointer = event.pointerId;
-      action.setPointerCapture(actionPointer);
+      capture(action, event);
       player.pressed = true;
       publish();
     });
@@ -144,7 +156,7 @@ export function createControls(container, template, role, index, changed, { dash
         if (dash.getAttribute('aria-disabled') !== 'true') onDash();
       };
       dash.addEventListener('pointerdown', event => {
-        if (event.button !== 0) return;
+        if (event.pointerType !== 'touch' && event.button !== 0) return;
         event.preventDefault();
         player.requestDash();
       });
@@ -236,6 +248,7 @@ export function createControls(container, template, role, index, changed, { dash
     },
     destroy() {
       reset();
+      pointerEvents.abort();
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKey);
       window.removeEventListener('blur', reset);

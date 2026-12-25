@@ -248,9 +248,9 @@ export async function makeServer({ map } = {}) {
     previous?.close(4001, 'Verbindung ersetzt');
     socket.session = { room, role, slot };
     room.lastActive = Date.now();
-    const { width, height, walls, cornerCutouts, controlCutouts, lampOffset } = map;
+    const { width, height, walls, cornerCutouts, controlCutouts, lampOffset, doorways } = map;
     send(socket, { type: 'joined', role, index, token: slot.token, room: roomInfo(room),
-      map: { width, height, walls, cornerCutouts, controlCutouts, lampOffset } });
+      map: { width, height, walls, cornerCutouts, controlCutouts, lampOffset, doorways } });
     sendState(room);
     announce(room);
   }

@@ -8,7 +8,8 @@ export async function loadGameMap() {
   const config = JSON.parse(await readFile(mapFile, 'utf8'));
   if (!config.collisionMask) return loadMap(config);
   const bytes = await readFile(new URL('./public/assets/' + config.collisionMask, import.meta.url));
-  return loadMap({ ...config, walls: [...(config.walls ?? []), ...maskWalls(bytes, config)] });
+  const { walls, doorways } = maskWalls(bytes, config);
+  return { ...loadMap({ ...config, walls: [...(config.walls ?? []), ...walls] }), doorways };
 }
 
 function maskWalls(bytes, config) {
@@ -23,8 +24,27 @@ function maskWalls(bytes, config) {
   for (let index = 0; index < solid.length; index++) {
     solid[index] = Number(data[index * 4] > 127 && data[index * 4 + 3] > 127);
   }
+  const padding = config.doorwayPadding ?? 0;
+  const doorways = (config.doorways ?? []).map(([x, y, w, h]) => {
+    const horizontal = w > h;
+    const dx = horizontal ? padding : 0;
+    const dy = horizontal ? 0 : padding;
+    const rectangle = [x - dx, y - dy, w + 2 * dx, h + 2 * dy];
+    const [left, top, across, down] = rectangle;
+    if (!rectangle.every(Number.isInteger) || left < 0 || top < 0 ||
+        padding < 0 || Math.min(w, h) < 5 || left + across > width || top + down > height) {
+      throw new Error('Ein Türausschnitt liegt außerhalb der Wandmaske.');
+    }
+    for (let row = top; row < top + down; row++) {
+      solid.fill(0, row * width + left, row * width + left + across);
+    }
+    return {
+      source: [x + (horizontal ? 2 : 0), y + (horizontal ? 0 : 2), w - (horizontal ? 4 : 0), h - (horizontal ? 0 : 4)],
+      area: rectangle.map(value => value / scale),
+    };
+  });
   blockExterior(solid, width, height);
-  return mergeRows(solid, width, height, scale);
+  return { walls: mergeRows(solid, width, height, scale), doorways };
 }
 
 function blockExterior(solid, width, height) {

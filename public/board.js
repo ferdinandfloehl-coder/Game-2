@@ -316,6 +316,9 @@ function drawScenery(ctx, map, shape) {
   ctx.clip(shape);
   if (mapArt?.complete && mapArt.naturalWidth) {
     ctx.drawImage(mapArt, 0, 0, width, height);
+    for (const { source, area } of map.doorways ?? []) {
+      ctx.drawImage(mapArt, ...source, ...area);
+    }
     ctx.restore();
     return;
   }

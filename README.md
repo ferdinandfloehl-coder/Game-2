@@ -29,7 +29,7 @@ Auf dem Geister-Handy im Querformat liegt der Joystick links, die Karte in der M
 
 ## Warntöne und Boxen
 
-Jede Farbe hat einen eigenen Piepton. In Alarmreichweite wird er lauter und schneller wiederholt. Warnungen für mehrere Jäger können gleichzeitig ertönen. Das iPad spielt die Warnungen für alle Farben ohne verbundenen Tonempfänger.
+Jede Farbe hat einen eigenen Piepton. In Alarmreichweite wird er schneller wiederholt. Warnungen für mehrere Jäger können gleichzeitig ertönen. Das iPad spielt die Warnungen für alle Farben ohne verbundenen Tonempfänger. **Ton testen** spielt den grünen Piepton direkt über die aktuelle Audioausgabe des iPads.
 
 Für getrennte Bluetooth-Boxen braucht jede Box eine eigene Audioquelle, etwa ein Handy. Safari auf dem iPad kann vier Boxen nicht einzeln als Audioausgänge ansteuern.
 
@@ -52,7 +52,7 @@ Die Jäger sehen die gesamte Karte und ihre Batterien. Lichtkegel und Gewitterbl
 
 ## Karte, Figuren und Ton
 
-- **Kollision.** [map.json](map.json) verwendet `Waende.png` als Pixelmaske. Weiß blockiert Bewegung und Licht. Der Außenbereich wird beim Laden gesperrt. 40 Kartenpixel entsprechen einem Spielfeld. Startpunkte und Bereiche für die iPad-Steuerungen stehen in derselben Datei. Nach einer Änderung den Server neu starten.
+- **Kollision.** [map.json](map.json) verwendet `Waende.png` als Pixelmaske. Weiß blockiert Bewegung und Licht. Der Außenbereich wird beim Laden gesperrt. 40 Kartenpixel entsprechen einem Spielfeld. `doorways` enthält die Türöffnungen als Pixelrechtecke. `doorwayPadding` verbreitert sie beidseitig auf der Karte und in der Kollisionsmaske. Startpunkte und Bereiche für die iPad-Steuerungen stehen in derselben Datei. Nach einer Änderung den Server neu starten.
 - **Oberfläche.** `Map.png` und `Waende.png` liegen deckungsgleich mit 1536 × 1040 Pixeln vor. Die Pfade zur Karte, zu den Figuren und zum Lichtkegel stehen in [config.js](public/assets/config.js).
 - **Figuren.** Die 2x-Sprites werden zentriert und als 68 × 68 Kartenpixel gezeichnet. Der Lichtkegel beginnt an der Lampe und endet an der ersten Wand.
 - **Warntöne.** Die WAV-Dateien liegen in `public/assets/`. Ihre Pfade stehen in `warningSounds` in der Reihenfolge Grün, Gelb, Blau und Rot.
