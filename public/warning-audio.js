@@ -1,8 +1,5 @@
 import { assets } from './assets/config.js';
 
-const cadence = { 1: 1150, 2: 520 };
-const volumes = { 1: .62, 2: 1 };
-
 export function audioErrorMessage(error) {
   const reason = {
     NotAllowedError: 'Der Browser hat die Wiedergabe blockiert.',
@@ -22,8 +19,7 @@ function usePlaybackSession() {
   }
 }
 
-async function play(media, level) {
-  media.volume = volumes[level];
+async function play(media) {
   if (media.currentTime > 0) media.currentTime = 0;
   return media.play();
 }
@@ -32,7 +28,7 @@ async function startMedia(media) {
   let timeout;
   try {
     await Promise.race([
-      play(media, 2),
+      play(media),
       new Promise((_, reject) => {
         timeout = setTimeout(() => reject(new DOMException('Audio start timed out', 'TimeoutError')), 5000);
       }),
@@ -42,21 +38,23 @@ async function startMedia(media) {
   }
 }
 
-export function localWarningLevels(hunters, speakers) {
-  return hunters.map((hunter, index) => speakers?.[index] ? 0 : hunter.warning);
+export function localWarningIntervals(hunters, speakers) {
+  return hunters.map((hunter, index) => speakers?.[index] ? 0 : hunter.warningInterval);
 }
 
 export function createWarningAudio({ players = [0, 1, 2, 3], onBlocked } = {}) {
-  const channels = players.map(player => ({ player, level: 0, playing: 0, timer: null, media: null, unlocked: false }));
+  const channels = players.map(player => ({
+    player, interval: 0, lastBeep: null, timer: null, media: null, unlocked: false,
+  }));
   let enabled = false;
   let generation = 0;
   let preview;
   let previewPlayer;
 
   function stop(channel) {
-    clearInterval(channel.timer);
+    clearTimeout(channel.timer);
     channel.media?.pause();
-    channel.playing = 0;
+    channel.lastBeep = null;
   }
 
   function disable() {
@@ -65,9 +63,9 @@ export function createWarningAudio({ players = [0, 1, 2, 3], onBlocked } = {}) {
     channels.forEach(stop);
   }
 
-  function warn(channel, level) {
+  function warn(channel) {
     const current = generation;
-    play(channel.media, level).catch(error => {
+    play(channel.media).catch(error => {
       if (current !== generation || error.name === 'AbortError') return;
       channel.unlocked = false;
       stop(channel);
@@ -77,14 +75,17 @@ export function createWarningAudio({ players = [0, 1, 2, 3], onBlocked } = {}) {
     });
   }
 
-  function reconcile(channel) {
-    const level = enabled && channel.unlocked ? channel.level : 0;
-    if (level === channel.playing) return;
-    stop(channel);
-    if (!level) return;
-    channel.playing = level;
-    warn(channel, level);
-    channel.timer = setInterval(() => warn(channel, level), cadence[level]);
+  function schedule(channel) {
+    clearTimeout(channel.timer);
+    if (!enabled || !channel.unlocked || !channel.interval) return;
+    const now = performance.now();
+    let remaining = channel.lastBeep === null ? 0 : channel.lastBeep + channel.interval - now;
+    if (remaining <= 1) {
+      channel.lastBeep = now;
+      warn(channel);
+      remaining = channel.interval;
+    }
+    channel.timer = setTimeout(() => schedule(channel), remaining);
   }
 
   return {
@@ -114,7 +115,7 @@ export function createWarningAudio({ players = [0, 1, 2, 3], onBlocked } = {}) {
       const failure = results.find(result => result.status === 'rejected');
       if (failure && !channels.some(channel => channel.unlocked)) throw failure.reason;
       enabled = true;
-      channels.forEach(reconcile);
+      channels.forEach(schedule);
       if (failure) onBlocked?.(failure.reason, true);
       return true;
     },
@@ -142,11 +143,14 @@ export function createWarningAudio({ players = [0, 1, 2, 3], onBlocked } = {}) {
         media.load();
       }
     },
-    update(levels) {
+    update(intervals) {
       for (const channel of channels) {
-        const level = levels[channel.player];
-        channel.level = level === 1 || level === 2 ? level : 0;
-        reconcile(channel);
+        const value = intervals[channel.player];
+        const interval = Number.isFinite(value) && value >= 350 ? value : 0;
+        if (interval === channel.interval) continue;
+        channel.interval = interval;
+        if (interval) schedule(channel);
+        else stop(channel);
       }
     },
   };

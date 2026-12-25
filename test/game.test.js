@@ -53,6 +53,42 @@ test('A ghost can grab a hunter and another hunter can revive them with light', 
   assert.ok(round.hunters[0].protection > 0);
 });
 
+test('Revival time and the visible progress both use the lobby setting', () => {
+  const round = createRound(open, 1, () => .5, undefined, undefined, { reviveSeconds: 2 });
+  Object.assign(round.hunters[0], { x: 7, y: 11, down: true });
+  Object.assign(round.hunters[1], { x: 4, y: 11, angle: 0 });
+  const inputs = noHunters();
+  inputs[1].action = true;
+  for (let frame = 0; frame < 60; frame++) tickRound(round, open, inputs, idle(), step);
+  assert.ok(round.hunters[0].down);
+  assert.ok(Math.abs(roundView(round, 'host').hunters[0].rescueProgress - .5) < .001);
+
+  for (let frame = 0; frame < 61; frame++) tickRound(round, open, inputs, idle(), step);
+  assert.equal(round.hunters[0].down, false);
+  assert.equal(roundView(round, 'host').hunters[0].rescueProgress, 0);
+});
+
+test('Warning beeps accelerate with the nearest active ghost inside either radius', () => {
+  const round = createRound(open, 2, () => .5, undefined, undefined, { alertNear: 3, alertFar: 8 });
+  const [hunter] = round.hunters;
+  Object.assign(hunter, { x: 10, y: 10 });
+  Object.assign(round.ghosts[1], { x: 16, y: 10 });
+  const sample = distance => {
+    Object.assign(round.ghosts[0], { x: hunter.x + distance, y: hunter.y });
+    tickRound(round, open, noHunters(), [emptyInput(), emptyInput()], step);
+    return roundView(round, 'host').hunters[0].warningInterval;
+  };
+  const otherGhostOnly = sample(10);
+  const approaching = [5, 4, 3, 2, 1].map(sample);
+  assert.ok(approaching.every((interval, i) => interval < (approaching[i - 1] ?? otherGhostOnly)));
+  assert.ok(approaching.every(interval => interval >= 350));
+  assert.equal(roundView(round, 'ghost').hunters[0].warningInterval, 0);
+  round.ghosts[0].health = 0;
+  assert.equal(sample(1), otherGhostOnly);
+  round.ghosts[1].x = hunter.x + 9;
+  assert.equal(sample(1), 0);
+});
+
 test('A defeated ghost stays visible and immobile while the other ghost can keep playing', () => {
   const round = createRound(open, 2, () => .5);
   Object.assign(round.hunters[0], { x: 7, y: 11, angle: 0 });

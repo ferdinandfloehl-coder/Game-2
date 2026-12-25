@@ -90,9 +90,9 @@ function connect() {
       }, 1000);
     } else if (message.type === 'speaker-state' && linked) {
       lastSignal = Date.now();
-      const levels = [];
-      levels[pairing.player] = message.phase === 'playing' ? message.level : 0;
-      audio.update(levels);
+      const intervals = [];
+      intervals[pairing.player] = message.phase === 'playing' ? message.interval : 0;
+      audio.update(intervals);
       const label = message.level === 2 ? 'Alarm' : message.level === 1 ? 'Warnung' : 'Box verbunden';
       status(names[pairing.player] + ' · ' + label);
     }

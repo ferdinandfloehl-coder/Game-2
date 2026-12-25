@@ -125,7 +125,7 @@ export function createRound(map, ghostCount, random = Math.random, movement, das
       spawn(2, 0.17, 0.79, -0.6, map.spawns?.hunters?.[2]),
       spawn(3, 0.83, 0.79, -2.5, map.spawns?.hunters?.[3]),
     ].map(hunter => ({
-      ...hunter, charge: MAX_LIGHT, lit: false, down: false, rescue: 0, protection: 1, warning: 0,
+      ...hunter, charge: MAX_LIGHT, lit: false, down: false, rescue: 0, protection: 1, warning: 0, warningInterval: 0,
     })),
     ghosts: [[0.43, 0.50], [0.57, 0.50]].slice(0, ghostCount).map(([x, y], id) => ({
       ...spawn(id, x, y, 0, map.spawns?.ghosts?.[id]), dashAngle: 0, dashCooldown: 0, dashTime: 0, health: ghostCount === 1 ? 100 : 75, exposure: 0, cooldown: 0, revealed: false,
@@ -243,21 +243,27 @@ export function tickRound(round, map, hunterInputs, ghostInputs, dt, random = Ma
     if (hunter.down) {
       const helping = round.hunters.some(other => other !== hunter && inBeam(map, world, other, hunter, Math.min(3.6, world.beamRange)));
       hunter.rescue = helping ? hunter.rescue + dt : Math.max(0, hunter.rescue - dt);
-      if (hunter.rescue >= 1.1) {
+      if (hunter.rescue >= world.reviveSeconds) {
         hunter.down = false;
         hunter.protection = 1.4;
         hunter.rescue = 0;
         hunter.charge = Math.max(hunter.charge, 20);
       }
     }
-    hunter.warning = 0;
+    let nearest = Infinity;
     if (!hunter.down) {
       for (const ghost of round.ghosts) {
         if (ghost.health <= 0) continue;
-        const span = distance(hunter, ghost);
-        const level = span <= world.alertNear ? 2 : (span <= world.alertFar ? 1 : 0);
-        hunter.warning = Math.max(hunter.warning, level);
+        nearest = Math.min(nearest, distance(hunter, ghost));
       }
+    }
+    hunter.warning = nearest <= world.alertNear ? 2 : (nearest <= world.alertFar ? 1 : 0);
+    if (hunter.warning) {
+      const interval = hunter.warning === 2 ? 350 + 250 * nearest / world.alertNear
+        : 600 + 800 * (nearest - world.alertNear) / (world.alertFar - world.alertNear);
+      hunter.warningInterval = Math.round(interval / 25) * 25;
+    } else {
+      hunter.warningInterval = 0;
     }
   }
 
@@ -290,8 +296,11 @@ export function roundView(round, role) {
     remaining: round.remaining,
     winner: round.winner,
     flash,
-    hunters: round.hunters.map(({ id, x, y, angle, charge, lit, down, rescue, warning }) =>
-      ({ id, x, y, angle, charge, lit, down, rescue, near: isHost && warning > 0, warning: isHost ? warning : 0 })),
+    hunters: round.hunters.map(({ id, x, y, angle, charge, lit, down, rescue, warning, warningInterval }) => ({
+      id, x, y, angle, charge, lit, down, rescueProgress: rescue / world.reviveSeconds,
+      near: isHost && warning > 0, warning: isHost ? warning : 0,
+      warningInterval: isHost ? warningInterval : 0,
+    })),
     ghosts: round.ghosts.filter(ghost => !isHost || ghost.health === 0 || flash > 0 || ghost.revealed || ghost.dashTime > 0)
       .map(ghost => {
         const { id, x, y, angle, health, revealed, cooldown, dashTime, dashAngle, dashCooldown } = ghost;

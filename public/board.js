@@ -202,11 +202,11 @@ function drawActor(ctx, actor, kind, color, current) {
     ctx.stroke();
   }
 
-  if (down && actor.rescue > 0) {
+  if (down && actor.rescueProgress > 0) {
     ctx.strokeStyle = '#dbf0ee';
     ctx.lineWidth = .10;
     ctx.beginPath();
-    ctx.arc(0, 0, .66, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, actor.rescue / 1.1));
+    ctx.arc(0, 0, .66, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * actor.rescueProgress);
     ctx.stroke();
   }
 
@@ -475,7 +475,7 @@ export function createBoard(canvas, map, role, localId, { controlContainer, onFr
       const current = next[index];
       return actor.id === current.id && actor.x === current.x && actor.y === current.y &&
         actor.angle === current.angle && actor.lit === current.lit &&
-        actor.down === current.down && actor.rescue === current.rescue && actor.warning === current.warning &&
+        actor.down === current.down && actor.rescueProgress === current.rescueProgress && actor.warning === current.warning &&
         actor.dashing === current.dashing && (!actor.dashing || actor.dashAngle === current.dashAngle);
     });
   }

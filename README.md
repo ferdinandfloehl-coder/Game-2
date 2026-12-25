@@ -23,13 +23,13 @@ npm start
 
 Am iPad im Querformat `http://<LAN-IP-des-Computers>:3000` öffnen und einen Raum erstellen. In der Lobby ein oder zwei Geister auswählen. Die Handys treten über den QR-Code oder unter `/geist` mit dem Raumcode bei. Alle Geräte verwenden denselben Server. Bei einer unterbrochenen Verbindung pausiert die Runde, bis die fehlenden Geräte wieder verbunden sind.
 
-Die Jäger bewegen sich mit ihren farbigen Joysticks. Die Lichttaste leuchtet, solange sie gehalten wird und der Akku reicht. Nahe Geister lösen ein Blinksignal und den Warnton der jeweiligen Spielerfarbe aus. Aufgesammelte Batterien laden 45 Prozentpunkte nach. Wer einen ausgeschalteten Jäger etwa eine Sekunde anleuchtet, hilft ihm wieder auf.
+Die Jäger bewegen sich mit ihren farbigen Joysticks. Die Lichttaste leuchtet, solange sie gehalten wird und der Akku reicht. Nahe Geister lösen ein Blinksignal und den Warnton der jeweiligen Spielerfarbe aus. Aufgesammelte Batterien laden 45 Prozentpunkte nach. Wer einen ausgeschalteten Jäger lange genug anleuchtet, hilft ihm wieder auf. Die Anstrahlzeit beträgt zu Beginn 1,1 Sekunden.
 
 Auf dem Geister-Handy im Querformat liegt der Joystick links, die Karte in der Mitte und **Packen** und **Dash** rechts. Ein Geist sieht das ganze Feld, bleibt für Jäger im Dunkeln verborgen und kann Jäger aus kurzer Distanz packen. Licht macht Geister sichtbar, verlangsamt sie und schwächt sie. Die Jäger gewinnen, wenn sie alle Geister vertreiben oder bis zum Rundenende durchhalten. Die Geister gewinnen, wenn alle Jäger ausgeschaltet sind.
 
 ## Warntöne und Boxen
 
-Jede Farbe hat einen eigenen Piepton. In Alarmreichweite wird er schneller wiederholt. Warnungen für mehrere Jäger können gleichzeitig ertönen. Das iPad spielt die Warnungen für alle Farben ohne verbundenen Tonempfänger. **Ton testen** spielt den grünen Piepton einzeln über die aktuelle Audioausgabe des iPads und zeigt bei einem Fehler den Browsercode an.
+Jede Farbe hat einen eigenen Piepton. Sobald der nächste Geist im äußeren Warnradius ist, wiederholt sich der Ton. Je näher der Geist kommt, desto kürzer werden die Pausen. Warnungen für mehrere Jäger können gleichzeitig ertönen. Das iPad spielt die Warnungen für alle Farben ohne verbundenen Tonempfänger. **Ton testen** spielt den grünen Piepton einzeln über die aktuelle Audioausgabe des iPads und zeigt bei einem Fehler den Browsercode an.
 
 Für getrennte Bluetooth-Boxen braucht jede Box eine eigene Audioquelle, etwa ein Handy. Safari auf dem iPad kann vier Boxen nicht einzeln als Audioausgänge ansteuern.
 
@@ -44,7 +44,7 @@ Für einen Toncheck am iPad **Ton aktivieren**, dann **Test ohne Geister-Handy**
 
 ## Tempo und Diagnose
 
-Öffne in der iPad-Lobby **Spieleinstellungen**, um Lauf- und Schwenktempo, Reichweite und Breite des Lichtkegels, Akkuverbrauch, Rundendauer, Blitzintervall und Blitzdauer sowie Geister-Sprint, Griffweite und Warnkreise einzustellen. Mit **Für die nächste Runde übernehmen** gelten die Werte für den ganzen Raum.
+Öffne in der iPad-Lobby **Spieleinstellungen**, um Lauf- und Schwenktempo, Lichtkegel, Akkuverbrauch, Wiederbelebungszeit, Rundendauer und Gewitter einzustellen. Unter **Geist – Radien und Packreichweite** findest du die Regler für beide Warnkreise und die Reichweite beim Packen. Mit **Für die nächste Runde übernehmen** gelten die Werte für den ganzen Raum.
 
 Die Jäger sehen die gesamte Karte und ihre Batterien. Lichtkegel und Gewitterblitze machen Geister vorübergehend sichtbar. Beim Dash wird der Geist ebenfalls kurz sichtbar. Die Lichttaste zeigt den aktuellen Akkustand. Der Geister-Bildschirm zeigt den äußeren Warnkreis gestrichelt und den inneren Alarmkreis durchgezogen. Die betroffene Armatur leuchtet am größeren Abstand sanft und blinkt am kleineren Abstand kräftig. Der Geist sieht „In Griffweite“, sobald er zupacken kann. Ausgeschaltete Figuren bleiben sichtbar liegen. Jäger können mit Licht wieder aufstehen, Geister scheiden für den Rest der Runde aus.
 

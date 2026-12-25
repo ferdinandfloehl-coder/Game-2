@@ -198,10 +198,12 @@ export async function makeServer({ map } = {}) {
     const phase = !room.round ? 'lobby' : room.round.winner ? 'finished' : ready(room) ? 'playing' : 'paused';
     room.speakers.forEach((slot, index) => {
       if (!slot.socket) return;
-      const level = phase === 'playing' ? room.round.hunters[index].warning : 0;
-      const key = phase + ':' + level;
+      const hunter = room.round?.hunters[index];
+      const level = phase === 'playing' ? hunter.warning : 0;
+      const interval = phase === 'playing' ? hunter.warningInterval : 0;
+      const key = phase + ':' + level + ':' + interval;
       if (slot.lastKey === key && now - slot.lastSent < SPEAKER_HEARTBEAT) return;
-      if (send(slot.socket, { type: 'speaker-state', phase, level })) {
+      if (send(slot.socket, { type: 'speaker-state', phase, level, interval })) {
         slot.lastKey = key;
         slot.lastSent = now;
       }

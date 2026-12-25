@@ -1,7 +1,7 @@
 import { createBoard } from './board.js';
 import { createControls } from './controls.js';
 import { createSpeakerPairing } from './speaker-pairing.js';
-import { audioErrorMessage, createWarningAudio, localWarningLevels } from './warning-audio.js';
+import { audioErrorMessage, createWarningAudio, localWarningIntervals } from './warning-audio.js';
 import { createDiagnostics } from './diagnostics.js';
 import { DASH_MODES, DEFAULT_DASH_MODE, normalizeMovement } from './movement.js';
 import { createSettingsPanel } from './settings-panel.js';
@@ -312,7 +312,7 @@ function renderState(state) {
   }
   if (role === 'host') {
     warningAudio.update(state.winner || room.paused || document.hidden
-      ? [] : localWarningLevels(state.hunters, room.speakers));
+      ? [] : localWarningIntervals(state.hunters, room.speakers));
   }
 }
 

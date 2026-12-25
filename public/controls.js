@@ -102,42 +102,64 @@ export function createControls(container, template, role, index, changed, { dash
     function capture(element, event) {
       try {
         element.setPointerCapture(event.pointerId);
+        return element.hasPointerCapture(event.pointerId);
       } catch {
         // The window listeners also follow touches outside the control.
+        return false;
       }
     }
 
+    function startsGesture(current, event) {
+      return !current || current.id === event.pointerId ||
+        (current.type === 'touch' && event.pointerType === 'touch' && event.isPrimary);
+    }
+
     stick.addEventListener('pointerdown', event => {
-      if (stickPointer !== null || (event.pointerType !== 'touch' && event.button !== 0)) return;
+      if (!startsGesture(stickPointer, event) || (event.pointerType !== 'touch' && event.button !== 0)) return;
       event.preventDefault();
-      stickPointer = event.pointerId;
+      stickPointer = { id: event.pointerId, type: event.pointerType, captured: capture(stick, event) };
       stickBounds = stick.getBoundingClientRect();
-      capture(stick, event);
       updateStick(event);
     });
     window.addEventListener('pointermove', event => {
-      if (event.pointerId === stickPointer) updateStick(event);
+      if (event.pointerType !== 'touch' && event.buttons === 0) release(event.pointerId);
+      if (event.pointerId === stickPointer?.id) {
+        if (stickPointer.captured && !stick.hasPointerCapture(event.pointerId)) release(event.pointerId);
+        else updateStick(event);
+      }
+      if (event.pointerId === actionPointer?.id && actionPointer.captured && !action.hasPointerCapture(event.pointerId)) {
+        release(event.pointerId);
+      }
     }, listener);
-    function release(event) {
-      if (event.pointerId === stickPointer) {
+    function release(id) {
+      if (id === stickPointer?.id) {
         stickPointer = null;
         player.vector = { x: 0, y: 0 };
         knob.style.transform = '';
         publish();
-      } else if (event.pointerId === actionPointer) {
+      } else if (id === actionPointer?.id) {
         actionPointer = null;
         player.pressed = false;
         publish();
       }
     }
+    const releasePointer = event => release(event.pointerId);
     for (const type of ['pointerup', 'pointercancel']) {
-      window.addEventListener(type, release, listener);
+      window.addEventListener(type, releasePointer, listener);
+    }
+    stick.addEventListener('lostpointercapture', releasePointer);
+    action.addEventListener('lostpointercapture', releasePointer);
+    for (const type of ['touchend', 'touchcancel']) {
+      window.addEventListener(type, event => {
+        const touches = Array.from(event.touches);
+        if (stickPointer?.type === 'touch' && !touches.some(touch => stick.contains(touch.target))) release(stickPointer.id);
+        if (actionPointer?.type === 'touch' && !touches.some(touch => action.contains(touch.target))) release(actionPointer.id);
+      }, { ...listener, passive: true });
     }
     action.addEventListener('pointerdown', event => {
-      if (actionPointer !== null || (event.pointerType !== 'touch' && event.button !== 0)) return;
+      if (!startsGesture(actionPointer, event) || (event.pointerType !== 'touch' && event.button !== 0)) return;
       event.preventDefault();
-      actionPointer = event.pointerId;
-      capture(action, event);
+      actionPointer = { id: event.pointerId, type: event.pointerType, captured: capture(action, event) };
       player.pressed = true;
       publish();
     });
@@ -166,10 +188,12 @@ export function createControls(container, template, role, index, changed, { dash
     }
 
     player.clear = () => {
-      if (stickPointer !== null && stick.hasPointerCapture(stickPointer)) stick.releasePointerCapture(stickPointer);
-      if (actionPointer !== null && action.hasPointerCapture(actionPointer)) action.releasePointerCapture(actionPointer);
+      const stickId = stickPointer?.id;
+      const actionId = actionPointer?.id;
       stickPointer = null;
       actionPointer = null;
+      if (stickId !== undefined && stick.hasPointerCapture(stickId)) stick.releasePointerCapture(stickId);
+      if (actionId !== undefined && action.hasPointerCapture(actionId)) action.releasePointerCapture(actionId);
       player.vector = { x: 0, y: 0 };
       player.pressed = false;
       player.keyboardAction = false;
@@ -201,9 +225,11 @@ export function createControls(container, template, role, index, changed, { dash
     publish();
   }
 
-  window.addEventListener('keydown', onKey);
-  window.addEventListener('keyup', onKey);
-  window.addEventListener('blur', reset);
+  window.addEventListener('keydown', onKey, listener);
+  window.addEventListener('keyup', onKey, listener);
+  window.addEventListener('blur', reset, listener);
+  window.addEventListener('pagehide', reset, listener);
+  matchMedia('(orientation: landscape)').addEventListener('change', reset, listener);
   publish();
 
   return {
@@ -249,9 +275,6 @@ export function createControls(container, template, role, index, changed, { dash
     destroy() {
       reset();
       pointerEvents.abort();
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('keyup', onKey);
-      window.removeEventListener('blur', reset);
       container.replaceChildren();
     },
   };
