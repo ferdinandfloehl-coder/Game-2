@@ -55,6 +55,27 @@ function clientSlot() {
   };
 }
 
+function sendAudio(req, res, type, body) {
+  const headers = { 'Content-Type': type, 'Cache-Control': 'no-cache', 'Accept-Ranges': 'bytes' };
+  const range = req.method === 'GET' && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
+  if (!range || (!range[1] && !range[2])) {
+    res.writeHead(200, { ...headers, 'Content-Length': body.length })
+      .end(req.method === 'HEAD' ? undefined : body);
+    return;
+  }
+
+  const first = range[1] ? Number(range[1]) : Math.max(0, body.length - Number(range[2]));
+  const last = range[1] && range[2] ? Math.min(Number(range[2]), body.length - 1) : body.length - 1;
+  if (first > last || first >= body.length) {
+    res.writeHead(416, { ...headers, 'Content-Range': 'bytes */' + body.length }).end();
+    return;
+  }
+  res.writeHead(206, {
+    ...headers, 'Content-Length': last - first + 1,
+    'Content-Range': `bytes ${first}-${last}/${body.length}`,
+  }).end(body.subarray(first, last + 1));
+}
+
 export async function makeServer({ map } = {}) {
   map ??= await loadGameMap();
   createRound(map, 2);
@@ -123,6 +144,7 @@ export async function makeServer({ map } = {}) {
     try {
       const [path, type] = file;
       const body = await readFile(new URL('./public/' + path, import.meta.url));
+      if (type.startsWith('audio/')) return sendAudio(req, res, type, body);
       res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache' })
         .end(req.method === 'HEAD' ? undefined : body);
     } catch {

@@ -29,7 +29,7 @@ Auf dem Geister-Handy im Querformat liegt der Joystick links, die Karte in der M
 
 ## Warntöne und Boxen
 
-Jede Farbe hat einen eigenen Piepton. In Alarmreichweite wird er schneller wiederholt. Warnungen für mehrere Jäger können gleichzeitig ertönen. Das iPad spielt die Warnungen für alle Farben ohne verbundenen Tonempfänger. **Ton testen** spielt den grünen Piepton direkt über die aktuelle Audioausgabe des iPads.
+Jede Farbe hat einen eigenen Piepton. In Alarmreichweite wird er schneller wiederholt. Warnungen für mehrere Jäger können gleichzeitig ertönen. Das iPad spielt die Warnungen für alle Farben ohne verbundenen Tonempfänger. **Ton testen** spielt den grünen Piepton einzeln über die aktuelle Audioausgabe des iPads und zeigt bei einem Fehler den Browsercode an.
 
 Für getrennte Bluetooth-Boxen braucht jede Box eine eigene Audioquelle, etwa ein Handy. Safari auf dem iPad kann vier Boxen nicht einzeln als Audioausgänge ansteuern.
 

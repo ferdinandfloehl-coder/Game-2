@@ -1,7 +1,7 @@
 import { createBoard } from './board.js';
 import { createControls } from './controls.js';
 import { createSpeakerPairing } from './speaker-pairing.js';
-import { createWarningAudio, localWarningLevels } from './warning-audio.js';
+import { audioErrorMessage, createWarningAudio, localWarningLevels } from './warning-audio.js';
 import { createDiagnostics } from './diagnostics.js';
 import { DASH_MODES, DEFAULT_DASH_MODE, normalizeMovement } from './movement.js';
 import { createSettingsPanel } from './settings-panel.js';
@@ -321,24 +321,37 @@ function showAudioState() {
   $('sound').setAttribute('aria-pressed', String(soundOn));
 }
 
-function soundBlocked() {
-  audioRequest++;
-  soundOn = false;
-  warningAudio.disable();
-  showAudioState();
-  notice('Der Browser hat den Ton gestoppt. Tippe auf „Ton testen“, um ihn erneut zu starten.');
+function soundBlocked(error, partial = false) {
+  if (!partial) {
+    audioRequest++;
+    soundOn = false;
+    warningAudio.disable();
+    showAudioState();
+  }
+  notice(audioErrorMessage(error));
 }
 
-async function setAudio(on, test = false) {
+async function setAudio(on) {
   const request = ++audioRequest;
   soundOn = on;
   showAudioState();
   if (!on) return warningAudio.disable();
   try {
-    const started = await warningAudio.enable(test ? 0 : undefined);
-    if (started && test && request === audioRequest) notice('Testton läuft über die aktuelle Audioausgabe des iPads.');
-  } catch {
-    if (request === audioRequest) soundBlocked();
+    await warningAudio.enable();
+  } catch (error) {
+    if (request === audioRequest) soundBlocked(error);
+  }
+}
+
+async function testSound() {
+  $('sound-test').disabled = true;
+  try {
+    await warningAudio.test(0);
+    notice('Grüner Testton gestartet.');
+  } catch (error) {
+    notice(audioErrorMessage(error));
+  } finally {
+    $('sound-test').disabled = false;
   }
 }
 
@@ -365,7 +378,7 @@ $('sound').hidden = role !== 'host';
 $('sound-test').hidden = role !== 'host';
 showAudioState();
 $('sound').addEventListener('click', () => setAudio(!soundOn));
-$('sound-test').addEventListener('click', () => setAudio(true, true));
+$('sound-test').addEventListener('click', testSound);
 $('create').addEventListener('click', () => {
   setAudio(true);
   send({ type: 'create', movement, world, dashMode });

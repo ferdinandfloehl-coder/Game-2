@@ -1,4 +1,4 @@
-import { createWarningAudio } from './warning-audio.js';
+import { audioErrorMessage, createWarningAudio } from './warning-audio.js';
 import { HUNTER_COLORS } from './controls.js';
 
 const $ = id => document.getElementById(id);
@@ -128,23 +128,23 @@ form.addEventListener('submit', async event => {
   status('Lade den Warnton …');
   audio = createWarningAudio({
     players: [player],
-    onBlocked: () => stop('Der Browser hat den Ton gestoppt. Tippe erneut auf „Ton aktivieren“.'),
+    onBlocked: error => stop(audioErrorMessage(error)),
   });
   try {
     await audio.enable();
     pairing = { code, pin, player };
     connect();
-  } catch {
-    stop('Der Ton konnte nicht gestartet werden. Tippe erneut auf „Ton aktivieren“.');
+  } catch (error) {
+    stop(audioErrorMessage(error));
   }
 });
 
 $('test-speaker').addEventListener('click', async () => {
   if (!pairing) return;
   try {
-    await audio.enable(pairing.player);
-  } catch {
-    stop('Der Ton konnte nicht gestartet werden. Tippe erneut auf „Ton aktivieren“.');
+    await audio.test(pairing.player);
+  } catch (error) {
+    stop(audioErrorMessage(error));
   }
 });
 $('close-speaker').addEventListener('click', () => stop('Die Box ist getrennt.'));

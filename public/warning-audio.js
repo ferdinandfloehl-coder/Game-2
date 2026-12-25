@@ -3,6 +3,45 @@ import { assets } from './assets/config.js';
 const cadence = { 1: 1150, 2: 520 };
 const volumes = { 1: .62, 2: 1 };
 
+export function audioErrorMessage(error) {
+  const reason = {
+    NotAllowedError: 'Der Browser hat die Wiedergabe blockiert.',
+    NotSupportedError: 'Die Tondatei ließ sich nicht laden oder abspielen.',
+    AbortError: 'Die Wiedergabe wurde unterbrochen.',
+    TimeoutError: 'Die Tondatei hat zu lange zum Starten gebraucht.',
+  };
+  const code = error?.name ?? 'Audiofehler';
+  return (reason[code] ?? 'Der Ton konnte nicht gestartet werden.') + ' (' + code + ')';
+}
+
+function usePlaybackSession() {
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+  } catch {
+    // HTML media still uses the default system route.
+  }
+}
+
+async function play(media, level) {
+  media.volume = volumes[level];
+  if (media.currentTime > 0) media.currentTime = 0;
+  return media.play();
+}
+
+async function startMedia(media) {
+  let timeout;
+  try {
+    await Promise.race([
+      play(media, 2),
+      new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(new DOMException('Audio start timed out', 'TimeoutError')), 5000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 export function localWarningLevels(hunters, speakers) {
   return hunters.map((hunter, index) => speakers?.[index] ? 0 : hunter.warning);
 }
@@ -11,12 +50,8 @@ export function createWarningAudio({ players = [0, 1, 2, 3], onBlocked } = {}) {
   const channels = players.map(player => ({ player, level: 0, playing: 0, timer: null, media: null, unlocked: false }));
   let enabled = false;
   let generation = 0;
-
-  function play(channel, level) {
-    channel.media.volume = volumes[level];
-    channel.media.currentTime = 0;
-    return channel.media.play();
-  }
+  let preview;
+  let previewPlayer;
 
   function stop(channel) {
     clearInterval(channel.timer);
@@ -32,16 +67,18 @@ export function createWarningAudio({ players = [0, 1, 2, 3], onBlocked } = {}) {
 
   function warn(channel, level) {
     const current = generation;
-    play(channel, level).catch(error => {
+    play(channel.media, level).catch(error => {
       if (current !== generation || error.name === 'AbortError') return;
       channel.unlocked = false;
-      disable();
-      onBlocked?.();
+      stop(channel);
+      const partial = channels.some(other => other.unlocked);
+      if (!partial) disable();
+      onBlocked?.(error, partial);
     });
   }
 
   function reconcile(channel) {
-    const level = enabled ? channel.level : 0;
+    const level = enabled && channel.unlocked ? channel.level : 0;
     if (level === channel.playing) return;
     stop(channel);
     if (!level) return;
@@ -51,51 +88,58 @@ export function createWarningAudio({ players = [0, 1, 2, 3], onBlocked } = {}) {
   }
 
   return {
-    async enable(testPlayer) {
+    async enable() {
       const current = ++generation;
-      // Use the system media route on iPad, including in the home-screen web app.
-      try {
-        if (navigator.audioSession) navigator.audioSession.type = 'playback';
-      } catch {
-        // HTML media still uses the default system route.
-      }
+      usePlaybackSession();
 
       // Each media element needs its own user-initiated playback on WebKit.
-      const activation = channels.map(async channel => {
+      const results = await Promise.allSettled(channels.map(async channel => {
         if (!channel.media) {
           channel.media = new Audio(assets.warningSounds[channel.player]);
           channel.media.preload = 'auto';
         }
-        const test = channel.player === testPlayer;
-        if (channel.unlocked && !test) return;
-        await play(channel, 2);
+        if (channel.unlocked) return;
+        try {
+          await startMedia(channel.media);
+        } catch (error) {
+          if (current === generation) channel.media.pause();
+          throw error;
+        }
         if (current !== generation) return;
         channel.unlocked = true;
         // The recordings start with a short silent lead-in for this unlock.
-        if (!test && !channel.playing) channel.media.pause();
-      });
-      let startupTimeout;
-      try {
-        await Promise.race([
-          Promise.all(activation),
-          new Promise((_, reject) => {
-            startupTimeout = setTimeout(() => reject(new Error('Audio start timed out')), 4500);
-          }),
-        ]);
-      } finally {
-        clearTimeout(startupTimeout);
-      }
+        channel.media.pause();
+      }));
       if (current !== generation) return false;
+      const failure = results.find(result => result.status === 'rejected');
+      if (failure && !channels.some(channel => channel.unlocked)) throw failure.reason;
       enabled = true;
       channels.forEach(reconcile);
+      if (failure) onBlocked?.(failure.reason, true);
       return true;
+    },
+    async test(player) {
+      usePlaybackSession();
+      if (!preview) preview = new Audio();
+      if (previewPlayer !== player) {
+        preview.src = assets.warningSounds[player];
+        previewPlayer = player;
+      }
+      try {
+        await startMedia(preview);
+      } catch (error) {
+        preview.pause();
+        throw error;
+      }
     },
     disable,
     close() {
       disable();
-      for (const channel of channels) {
-        channel.media?.removeAttribute('src');
-        channel.media?.load();
+      for (const media of [...channels.map(channel => channel.media), preview]) {
+        if (!media) continue;
+        media.pause();
+        media.removeAttribute('src');
+        media.load();
       }
     },
     update(levels) {
