@@ -1,7 +1,9 @@
-// Put replacement files beside this module and enter their URLs here.
+// Replace the artwork here and set the matching collision mask in map.json.
 export const assets = {
-  hunters: [null, null, null, null],
-  ghosts: [null, null],
+  hunters: ['/assets/Gruen.png', '/assets/Gelb.png', '/assets/Blau.png', '/assets/Rot.png'],
+  ghosts: ['/assets/Geist.png', '/assets/Geist.png'],
+  spriteSize: 1.7,
+  lightCone: '/assets/Lichtkegel.png',
   warningSound: null,
-  mapArt: null,
+  mapArt: '/assets/Map.png',
 };

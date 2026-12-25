@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { loadGameMap } from '../map-loader.js';
 import { canStand, canSee, createRound, emptyInput, loadMap, practiceGhostInput, roundView, tickRound } from '../game.js';
 
 const open = loadMap({ width: 32, height: 20 });
@@ -274,4 +275,33 @@ test('The test ghost approaches Green through both warning levels and then stays
   assert.deepEqual(practiceGhostInput(round), emptyInput());
   assert.equal(round.hunters.some(hunter => hunter.down), false);
   assert.equal(round.winner, null);
+});
+
+
+test('Geistervilla wall pixels block actors and light while doorways and spawns stay open', async () => {
+  const map = await loadGameMap();
+  const at = (x, y) => ({ x: x / 40, y: y / 40 });
+  const standsAt = (x, y) => canStand(map, x / 40, y / 40);
+  assert.equal(standsAt(110, 130), false);
+  assert.equal(standsAt(60, 400), true);
+  assert.equal(standsAt(190, 370), false);
+  assert.equal(canSee(map, at(520, 100), at(600, 100)), false);
+  assert.equal(canSee(map, at(520, 149), at(600, 149)), true);
+
+  const round = createRound(map, 2, () => .5);
+  assert.equal(round.hunters[0].x, 935 / 40);
+  for (const actor of [...round.hunters, ...round.ghosts]) assert.ok(canStand(map, actor.x, actor.y));
+
+  const hunter = round.hunters[0];
+  Object.assign(hunter, at(520, 100), { angle: 0 });
+  Object.assign(round.ghosts[0], at(600, 100));
+  const inputs = noHunters();
+  inputs[0].action = true;
+  tickRound(round, map, inputs, [emptyInput(), emptyInput()], step);
+  assert.equal(round.ghosts[0].health, 75);
+
+  Object.assign(hunter, at(520, 149));
+  Object.assign(round.ghosts[0], at(600, 154));
+  tickRound(round, map, inputs, [emptyInput(), emptyInput()], step);
+  assert.ok(round.ghosts[0].health < 75);
 });

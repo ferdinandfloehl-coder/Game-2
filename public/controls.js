@@ -1,4 +1,4 @@
-export const HUNTER_COLORS = ['#7ce4bc', '#ffbc72', '#82b5ff', '#f694d7'];
+export const HUNTER_COLORS = ['#7ada48', '#f7cf46', '#62b2ff', '#fc6978'];
 export const GHOST_COLORS = ['#bd9bff', '#ff8b9b'];
 
 const hunterKeys = [

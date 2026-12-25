@@ -1,7 +1,7 @@
 export const WORLD_SETTING_GROUPS = {
   'Taschenlampe': {
-    beamRange: { label: 'Reichweite', min: 2, max: 14, step: 0.1, value: 6, unit: 'Feld' },
-    beamWidth: { label: 'Lichtkegelbreite', min: 12, max: 110, step: 1, value: 38, unit: '°' },
+    beamRange: { label: 'Reichweite', min: 2, max: 14, step: 0.1, value: 5.5, unit: 'Feld' },
+    beamWidth: { label: 'Lichtkegelbreite', min: 12, max: 110, step: 1, value: 57, unit: '°' },
     beamDrain: { label: 'Akkuverbrauch', min: 4, max: 38, step: 1, value: 16, unit: '%/s' },
   },
   'Runde und Gewitter': {

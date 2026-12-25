@@ -8,14 +8,14 @@ import QRCode from 'qrcode';
 import { companionPreview } from './companion-preview.js';
 import { DASH_MODES, DEFAULT_DASH_MODE, normalizeMovement } from './public/movement.js';
 import { normalizeWorldSettings } from './public/world-settings.js';
-import { createRound, emptyInput, HUNTER_COUNT, loadMap, practiceGhostInput, roundView, sanitizeInput, tickRound } from './game.js';
+import { loadGameMap } from './map-loader.js';
+import { createRound, emptyInput, HUNTER_COUNT, practiceGhostInput, roundView, sanitizeInput, tickRound } from './game.js';
 
 const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const ROOM_TIMEOUT = 30 * 60_000;
 const MAX_ROOMS = 512;
 const INPUT_TIMEOUT = 700;
 const HAPTIC_HEARTBEAT = 1200;
-const mapFile = new URL('./map.json', import.meta.url);
 
 const files = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
@@ -50,7 +50,7 @@ function clientSlot() {
 }
 
 export async function makeServer({ map } = {}) {
-  map ??= loadMap(JSON.parse(await readFile(mapFile, 'utf8')));
+  map ??= await loadGameMap();
   createRound(map, 2);
   const rooms = new Map();
   const serveCompanion = await companionPreview(({ code, player, ticket }) => {
@@ -225,9 +225,9 @@ export async function makeServer({ map } = {}) {
     previous?.close(4001, 'Verbindung ersetzt');
     socket.session = { room, role, slot };
     room.lastActive = Date.now();
-    const { width, height, walls, cornerCutouts } = map;
+    const { width, height, walls, cornerCutouts, controlCutouts, lampOffset } = map;
     send(socket, { type: 'joined', role, index, token: slot.token, room: roomInfo(room),
-      map: { width, height, walls, cornerCutouts } });
+      map: { width, height, walls, cornerCutouts, controlCutouts, lampOffset } });
     sendState(room);
     announce(room);
   }

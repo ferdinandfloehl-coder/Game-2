@@ -1,4 +1,4 @@
-import { cornerObstacles } from './public/arena-shape.js';
+import { cornerObstacles, lampOrigin } from './public/arena-shape.js';
 import { DASH_MODES, DEFAULT_DASH_MODE, normalizeMovement } from './public/movement.js';
 import { normalizeWorldSettings } from './public/world-settings.js';
 
@@ -7,23 +7,27 @@ const PLAYER_RADIUS = 0.39;
 const MAX_LIGHT = 100;
 
 export function loadMap(data) {
-  const { width, height, walls = [], cornerCutouts = null } = data;
+  const { width, height, walls = [], cornerCutouts = null, controlCutouts = cornerCutouts, lampOffset, spawns } = data;
   if (!Number.isFinite(width) || !Number.isFinite(height) || width < 8 || height < 8 ||
       width > 128 || height > 128 || !Array.isArray(walls)) {
     throw new Error('Die Karte braucht eine Breite und Höhe zwischen 8 und 128 sowie eine Liste von Wänden.');
   }
-  if (cornerCutouts != null && (!Number.isFinite(cornerCutouts.width) || !Number.isFinite(cornerCutouts.height) ||
-      cornerCutouts.width <= 0 || cornerCutouts.height <= 0 ||
-      cornerCutouts.width * 2 >= width - 2 || cornerCutouts.height * 2 >= height - 2)) {
-    throw new Error('Die Eckenausschnitte müssen vier Ecken freilassen und durchgehende Arme behalten.');
+  for (const cutouts of [cornerCutouts, controlCutouts]) {
+    if (cutouts != null && (!Number.isFinite(cutouts.width) || !Number.isFinite(cutouts.height) ||
+        cutouts.width <= 0 || cutouts.height <= 0 || cutouts.width * 2 >= width - 2 || cutouts.height * 2 >= height - 2)) {
+      throw new Error('Die Eckenausschnitte müssen vier Ecken freilassen und durchgehende Arme behalten.');
+    }
+  }
+  if (lampOffset && ![lampOffset.x, lampOffset.y].every(Number.isFinite)) {
+    throw new Error('Die Lampenposition braucht einen Abstand in x- und y-Richtung.');
   }
   for (const wall of walls) {
     if (![wall.x, wall.y, wall.w, wall.h].every(Number.isFinite) || wall.x < 0 ||
-        wall.y < 0 || wall.w <= 0 || wall.h <= 0 || wall.x + wall.w > width || wall.y + wall.h > height) {
+        wall.y < 0 || wall.w <= 0 || wall.h <= 0 || wall.x + wall.w > width + 1e-8 || wall.y + wall.h > height + 1e-8) {
       throw new Error('Jede Wand muss als Rechteck vollständig innerhalb der Karte liegen.');
     }
   }
-  const map = { width, height, walls, cornerCutouts };
+  const map = { width, height, walls, cornerCutouts, controlCutouts, lampOffset, spawns };
   map.collision = [...walls, ...cornerObstacles(map)];
   const walkable = [];
   for (let y = 0.75; y < height; y += 0.75) {
@@ -89,15 +93,18 @@ function nextFlash(world, random) {
 export function createRound(map, ghostCount, random = Math.random, movement, dashMode = DEFAULT_DASH_MODE, worldSettings) {
   const world = normalizeWorldSettings(worldSettings);
   const occupied = [];
-  function spawn(id, u, v, angle) {
-    const target = { x: map.width * u, y: map.height * v };
-    const position = map.walkable.reduce((best, point) => {
-      if (occupied.some(other => distance(other, point) < 0.85)) return best;
-      return !best || distance(point, target) < distance(best, target) ? point : best;
-    }, null);
+  function spawn(id, u, v, angle, authored) {
+    const preferred = authored && [authored.x, authored.y].every(Number.isFinite);
+    const target = preferred ? { x: authored.x, y: authored.y } : { x: map.width * u, y: map.height * v };
+    const available = point => occupied.every(other => distance(other, point) >= 0.85);
+    const position = preferred && available(target) && canStand(map, target.x, target.y) ? target
+      : map.walkable.reduce((best, point) => {
+        if (!available(point)) return best;
+        return !best || distance(point, target) < distance(best, target) ? point : best;
+      }, null);
     if (!position) throw new Error('Auf der Karte fehlen freie Startplätze.');
     occupied.push(position);
-    return { id, ...position, angle };
+    return { id, ...position, angle: Number.isFinite(authored?.angle) ? authored.angle : angle };
   }
 
   return {
@@ -113,15 +120,15 @@ export function createRound(map, ghostCount, random = Math.random, movement, das
     batteries: [],
     winner: null,
     hunters: [
-      spawn(0, 0.17, 0.21, 0.6),
-      spawn(1, 0.83, 0.21, 2.5),
-      spawn(2, 0.17, 0.79, -0.6),
-      spawn(3, 0.83, 0.79, -2.5),
+      spawn(0, 0.17, 0.21, 0.6, map.spawns?.hunters?.[0]),
+      spawn(1, 0.83, 0.21, 2.5, map.spawns?.hunters?.[1]),
+      spawn(2, 0.17, 0.79, -0.6, map.spawns?.hunters?.[2]),
+      spawn(3, 0.83, 0.79, -2.5, map.spawns?.hunters?.[3]),
     ].map(hunter => ({
       ...hunter, charge: MAX_LIGHT, lit: false, down: false, rescue: 0, protection: 1, warning: 0,
     })),
     ghosts: [[0.43, 0.50], [0.57, 0.50]].slice(0, ghostCount).map(([x, y], id) => ({
-      ...spawn(id, x, y, 0), dashAngle: 0, dashCooldown: 0, dashTime: 0, health: ghostCount === 1 ? 100 : 75, exposure: 0, cooldown: 0, revealed: false,
+      ...spawn(id, x, y, 0, map.spawns?.ghosts?.[id]), dashAngle: 0, dashCooldown: 0, dashTime: 0, health: ghostCount === 1 ? 100 : 75, exposure: 0, cooldown: 0, revealed: false,
     })),
   };
 }
@@ -159,12 +166,13 @@ function moveGhost(actor, input, speed, turnSpeed, dt, map, dashEnabled, world) 
 
 function inBeam(map, world, hunter, target, range = world.beamRange) {
   if (!hunter.lit) return false;
-  const dx = target.x - hunter.x;
-  const dy = target.y - hunter.y;
+  const origin = lampOrigin(map, hunter);
+  const dx = target.x - origin.x;
+  const dy = target.y - origin.y;
   const span = Math.hypot(dx, dy);
   return span <= range &&
     (span < 0.2 || (Math.cos(hunter.angle) * dx + Math.sin(hunter.angle) * dy) / span >= Math.cos(world.beamWidth * Math.PI / 360)) &&
-    canSee(map, hunter, target);
+    canSee(map, hunter, origin) && canSee(map, origin, target);
 }
 
 function grabTarget(map, world, hunters, ghost) {

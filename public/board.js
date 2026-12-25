@@ -1,4 +1,4 @@
-import { arenaArms, cornerObstacles } from './arena-shape.js';
+import { arenaArms, cornerObstacles, lampOrigin } from './arena-shape.js';
 import { assets } from './assets/config.js';
 import { GHOST_COLORS, HUNTER_COLORS } from './controls.js';
 
@@ -12,49 +12,69 @@ function images(sources) {
 }
 
 const portraits = { hunter: images(assets.hunters), ghost: images(assets.ghosts) };
-const [mapArt] = images([assets.mapArt]);
-function visibleSector(obstacles, x, y, angle, spread, radius, count) {
+const [mapArt, lightCone] = images([assets.mapArt, assets.lightCone]);
+const actorImages = [...new Set([...portraits.hunter, ...portraits.ghost, lightCone].filter(Boolean))];
+
+function rayLimit(obstacles, x, y, dx, dy, radius) {
+  let extent = radius;
+  for (const obstacle of obstacles) {
+    let entryX = -Infinity;
+    let exitX = Infinity;
+    if (dx) {
+      const first = (obstacle.x - x) / dx;
+      const second = (obstacle.x + obstacle.w - x) / dx;
+      entryX = Math.min(first, second);
+      exitX = Math.max(first, second);
+    } else if (x < obstacle.x || x > obstacle.x + obstacle.w) {
+      continue;
+    }
+
+    let entryY = -Infinity;
+    let exitY = Infinity;
+    if (dy) {
+      const first = (obstacle.y - y) / dy;
+      const second = (obstacle.y + obstacle.h - y) / dy;
+      entryY = Math.min(first, second);
+      exitY = Math.max(first, second);
+    } else if (y < obstacle.y || y > obstacle.y + obstacle.h) {
+      continue;
+    }
+
+    const entry = Math.max(0, entryX, entryY);
+    if (entry <= Math.min(exitX, exitY)) extent = Math.min(extent, entry);
+  }
+  return extent;
+}
+
+function visibleSector(obstacles, x, y, angle, spread, radius) {
   const shape = new Path2D();
   shape.moveTo(x, y);
-  for (let ray = 0; ray <= count; ray++) {
-    const heading = angle - spread / 2 + (ray / count) * spread;
+  const rays = 72;
+  for (let ray = 0; ray <= rays; ray++) {
+    const heading = angle - spread / 2 + (ray / rays) * spread;
     const dx = Math.cos(heading);
     const dy = Math.sin(heading);
-    let extent = radius;
-    for (const obstacle of obstacles) {
-      let entryX = -Infinity;
-      let exitX = Infinity;
-      if (dx) {
-        const first = (obstacle.x - x) / dx;
-        const second = (obstacle.x + obstacle.w - x) / dx;
-        entryX = Math.min(first, second);
-        exitX = Math.max(first, second);
-      } else if (x < obstacle.x || x > obstacle.x + obstacle.w) {
-        continue;
-      }
-
-      let entryY = -Infinity;
-      let exitY = Infinity;
-      if (dy) {
-        const first = (obstacle.y - y) / dy;
-        const second = (obstacle.y + obstacle.h - y) / dy;
-        entryY = Math.min(first, second);
-        exitY = Math.max(first, second);
-      } else if (y < obstacle.y || y > obstacle.y + obstacle.h) {
-        continue;
-      }
-
-      const entry = Math.max(0, entryX, entryY);
-      if (entry <= Math.min(exitX, exitY)) extent = Math.min(extent, entry);
-    }
+    const extent = rayLimit(obstacles, x, y, dx, dy, radius);
     shape.lineTo(x + dx * extent, y + dy * extent);
   }
   shape.closePath();
   return shape;
 }
 
-function drawLight(ctx, hunter, color, shape, radius) {
-  const { x, y } = hunter;
+function drawLight(ctx, origin, angle, color, shape, radius, spread) {
+  const { x, y } = origin;
+  if (lightCone?.complete && lightCone.naturalWidth) {
+    const height = radius * Math.tan(spread / 2) / Math.tan(0.5);
+    ctx.save();
+    ctx.clip(shape);
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.globalCompositeOperation = 'screen';
+    ctx.globalAlpha = .72;
+    ctx.drawImage(lightCone, 0, -height / 2, radius, height);
+    ctx.restore();
+    return;
+  }
   const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
   gradient.addColorStop(0, color + 'b8');
   gradient.addColorStop(.38, color + '59');
@@ -135,10 +155,11 @@ function drawActor(ctx, actor, kind, color, current) {
     ctx.arc(0, 0, .63, 0, Math.PI * 2);
     ctx.stroke();
   }
+  ctx.rotate(angle);
+  const spriteSize = assets.spriteSize ?? 1.1;
   if (image?.complete && image.naturalWidth) {
-    ctx.drawImage(image, -.55, -.55, 1.1, 1.1);
+    ctx.drawImage(image, -spriteSize / 2, -spriteSize / 2, spriteSize, spriteSize);
   } else {
-    ctx.rotate(angle);
     ctx.fillStyle = color;
     ctx.strokeStyle = '#11131a';
     ctx.lineWidth = .08;
@@ -169,7 +190,10 @@ function drawActor(ctx, actor, kind, color, current) {
     ctx.fillText(down ? '×' : actor.id + 1, x, y);
   } else {
     ctx.fillStyle = color;
-    ctx.fillText(actor.id + 1, x, y + .62);
+    ctx.strokeStyle = '#131621';
+    ctx.lineWidth = .065;
+    ctx.strokeText(down ? '×' : actor.id + 1, x, y + spriteSize * .53);
+    ctx.fillText(down ? '×' : actor.id + 1, x, y + spriteSize * .53);
   }
   ctx.restore();
 }
@@ -228,36 +252,37 @@ function drawScenery(ctx, map, shape) {
   ctx.clip(shape);
   if (mapArt?.complete && mapArt.naturalWidth) {
     ctx.drawImage(mapArt, 0, 0, width, height);
-  } else {
-    const floor = ctx.createRadialGradient(width / 2, height / 2, 0, width / 2,
-      height / 2, Math.hypot(width, height) / 2);
-    floor.addColorStop(0, '#222938');
-    floor.addColorStop(0.7, '#171e2b');
-    floor.addColorStop(1, '#101622');
-    ctx.fillStyle = floor;
-    ctx.fillRect(0, 0, width, height);
-    ctx.lineWidth = .027;
-    ctx.strokeStyle = '#7896ba16';
-    ctx.beginPath();
-    for (let x = 2; x < width; x += 2) {
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, height);
-    }
-    for (let y = 2; y < height; y += 2) {
-      ctx.moveTo(0, y);
-      ctx.lineTo(width, y);
-    }
-    ctx.stroke();
-    ctx.fillStyle = '#4e6382';
-    for (let x = .5; x < width; x++) {
-      for (let y = .5; y < height; y++) ctx.fillRect(x, y, .065, .065);
-    }
-    for (const wall of walls) {
-      ctx.fillStyle = '#303d52';
-      ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
-      ctx.strokeStyle = '#758aa7';
-      ctx.strokeRect(wall.x, wall.y, wall.w, wall.h);
-    }
+    ctx.restore();
+    return;
+  }
+  const floor = ctx.createRadialGradient(width / 2, height / 2, 0, width / 2,
+    height / 2, Math.hypot(width, height) / 2);
+  floor.addColorStop(0, '#222938');
+  floor.addColorStop(0.7, '#171e2b');
+  floor.addColorStop(1, '#101622');
+  ctx.fillStyle = floor;
+  ctx.fillRect(0, 0, width, height);
+  ctx.lineWidth = .027;
+  ctx.strokeStyle = '#7896ba16';
+  ctx.beginPath();
+  for (let x = 2; x < width; x += 2) {
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, height);
+  }
+  for (let y = 2; y < height; y += 2) {
+    ctx.moveTo(0, y);
+    ctx.lineTo(width, y);
+  }
+  ctx.stroke();
+  ctx.fillStyle = '#4e6382';
+  for (let x = .5; x < width; x++) {
+    for (let y = .5; y < height; y++) ctx.fillRect(x, y, .065, .065);
+  }
+  for (const wall of walls) {
+    ctx.fillStyle = '#303d52';
+    ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
+    ctx.strokeStyle = '#758aa7';
+    ctx.strokeRect(wall.x, wall.y, wall.w, wall.h);
   }
   ctx.strokeStyle = '#697f9f';
   ctx.lineWidth = .16;
@@ -267,7 +292,7 @@ function drawScenery(ctx, map, shape) {
 
 function fitMap(map, area, cards) {
   const margin = 9;
-  const arms = arenaArms(map);
+  const arms = arenaArms({ ...map, cornerCutouts: map.controlCutouts ?? map.cornerCutouts });
   const maximum = Math.min((area.width - 2 * margin) / map.width, (area.height - 2 * margin) / map.height);
   if (maximum <= 0 || !cards.length) return maximum;
 
@@ -305,6 +330,8 @@ export function createBoard(canvas, map, role, localId, { controlContainer, onFr
   const snapshots = [];
   let field = null;
   let rendered;
+  function refreshActors() { rendered = undefined; }
+  for (const image of actorImages) image.addEventListener('load', refreshActors);
   const scenery = document.createElement('canvas');
   const cellScale = Math.min(42, 2200 / Math.max(map.width, map.height));
   scenery.width = Math.round(map.width * cellScale);
@@ -327,14 +354,15 @@ export function createBoard(canvas, map, role, localId, { controlContainer, onFr
   const arena = board.parentElement;
 
   function sizeCornerControls(area, controls) {
-    if (!map.cornerCutouts || controls.length !== 4) return;
+    const cutouts = map.controlCutouts ?? map.cornerCutouts;
+    if (!cutouts || controls.length !== 4) return;
     const scale = fitMap(map, area, []);
     const left = area.left + (area.width - map.width * scale) / 2;
     const top = area.top + (area.height - map.height * scale) / 2;
-    const innerLeft = left + map.cornerCutouts.width * scale;
-    const innerTop = top + map.cornerCutouts.height * scale;
-    const innerRight = left + (map.width - map.cornerCutouts.width) * scale;
-    const innerBottom = top + (map.height - map.cornerCutouts.height) * scale;
+    const innerLeft = left + cutouts.width * scale;
+    const innerTop = top + cutouts.height * scale;
+    const innerRight = left + (map.width - cutouts.width) * scale;
+    const innerBottom = top + (map.height - cutouts.height) * scale;
     const boxes = controls.map(control => control.getBoundingClientRect());
     const gap = 11;
     const width = Math.floor(Math.min(innerLeft - boxes[0].left, boxes[1].right - innerRight,
@@ -407,10 +435,20 @@ export function createBoard(canvas, map, role, localId, { controlContainer, onFr
     ctx.setTransform(canvas.width / map.width, 0, 0, canvas.height / map.height, 0, 0);
     ctx.save();
     ctx.clip(shape);
-    const beams = hunters.filter(hunter => hunter.lit).map(hunter => ({
-      hunter,
-      shape: visibleSector(obstacles, hunter.x, hunter.y, hunter.angle, beamAngle, world.beamRange, 32),
-    }));
+    const beams = [];
+    for (const hunter of hunters) {
+      if (!hunter.lit) continue;
+      const origin = lampOrigin(map, hunter);
+      const dx = origin.x - hunter.x;
+      const dy = origin.y - hunter.y;
+      const offset = Math.hypot(dx, dy);
+      if (offset > 0 && rayLimit(obstacles, hunter.x, hunter.y, dx / offset, dy / offset, offset) < offset) continue;
+      beams.push({
+        hunter,
+        origin,
+        shape: visibleSector(obstacles, origin.x, origin.y, hunter.angle, beamAngle, world.beamRange),
+      });
+    }
     if (role === 'host' && flash < 1) {
       ctx.fillStyle = 'rgba(3, 5, 11, ' + (.18 * (1 - flash)) + ')';
       ctx.fillRect(0, 0, map.width, map.height);
@@ -419,8 +457,8 @@ export function createBoard(canvas, map, role, localId, { controlContainer, onFr
       ctx.fillStyle = 'rgba(187, 211, 255, ' + (flash * .18) + ')';
       ctx.fillRect(0, 0, map.width, map.height);
     }
-    for (const { hunter, shape: beam } of beams) {
-      drawLight(ctx, hunter, HUNTER_COLORS[hunter.id], beam, world.beamRange);
+    for (const { hunter, origin, shape: beam } of beams) {
+      drawLight(ctx, origin, hunter.angle, HUNTER_COLORS[hunter.id], beam, world.beamRange, beamAngle);
     }
     if (role === 'ghost') drawWarningRings(ctx, ghosts.find(ghost => ghost.id === localId), world);
     for (const battery of batteries) drawBattery(ctx, battery);
@@ -446,6 +484,7 @@ export function createBoard(canvas, map, role, localId, { controlContainer, onFr
     },
     destroy() {
       observer.disconnect();
+      for (const image of actorImages) image.removeEventListener('load', refreshActors);
       arena.style.removeProperty('--corner-width');
       arena.style.removeProperty('--corner-height');
       arena.classList.remove('filled-corners');

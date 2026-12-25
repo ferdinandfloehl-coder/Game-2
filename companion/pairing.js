@@ -1,9 +1,9 @@
 export const DEFAULT_SERVER = 'https://game-2-nachtwache.onrender.com';
 export const PLAYERS = [
-  { name: 'Grün', color: '#7ce4bc' },
-  { name: 'Orange', color: '#ffbc72' },
-  { name: 'Blau', color: '#82b5ff' },
-  { name: 'Rosa', color: '#f694d7' },
+  { name: 'Grün', color: '#7ada48' },
+  { name: 'Gelb', color: '#f7cf46' },
+  { name: 'Blau', color: '#62b2ff' },
+  { name: 'Rot', color: '#fc6978' },
 ];
 
 function connectionConfig({ server = DEFAULT_SERVER, code, player }) {

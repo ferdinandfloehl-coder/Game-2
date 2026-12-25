@@ -46,9 +46,9 @@ Die Jäger sehen die gesamte Karte und ihre Batterien. Lichtkegel und Gewitterbl
 
 ## Karte, Figuren und Ton
 
-- **Kollision.** [map.json](map.json) enthält die Größe der Spielwelt und ihre Wände. Die Testarena ist ein Kreuz mit ausgesparten Ecken. Mit `cornerCutouts` lassen sich die vier Ecken als gleich große Rechtecke ausschneiden. Ohne dieses Feld ist die Arena rechteckig. Für rechteckige Kollisionen wird jedes Hindernis als `{"x": 4, "y": 2, "w": 1, "h": 5}` eingetragen. Der Ursprung liegt links oben. Bewegung, Sicht, Taschenlampen, Startplätze und Batterie-Spawns nutzen dieselbe Karte. Nach einer Änderung den Server neu starten.
-- **Oberfläche.** Für eigene Kartenoptik in einem zweiten Layer zeichnen, passgenau zur Kollisionskarte exportieren und die PNG- oder WebP-Datei in `public/assets/` ablegen. In [config.js](public/assets/config.js) die URL als `mapArt` eintragen. Das Kreuz ist aktuell 36 × 24 Feldeinheiten groß und passt beispielsweise zu einem 1440 × 960 px großen Export.
-- **Figuren.** Bilddateien in `public/assets/` ablegen und die URLs für die vier Jäger und zwei Geister in [config.js](public/assets/config.js) eintragen. `null` zeigt die geometrischen Platzhalter.
+- **Kollision.** [map.json](map.json) verwendet `Waende.png` als Pixelmaske. Weiß blockiert Bewegung und Licht. Der Außenbereich wird beim Laden gesperrt. 40 Kartenpixel entsprechen einem Spielfeld. Startpunkte und Bereiche für die iPad-Steuerungen stehen in derselben Datei. Nach einer Änderung den Server neu starten.
+- **Oberfläche.** `Map.png` und `Waende.png` liegen deckungsgleich mit 1536 × 1040 Pixeln vor. Die Pfade zur Karte, zu den Figuren und zum Lichtkegel stehen in [config.js](public/assets/config.js).
+- **Figuren.** Die 2x-Sprites werden zentriert und als 68 × 68 Kartenpixel gezeichnet. Der Lichtkegel beginnt an der Lampe und endet an der ersten Wand.
 - **Warnton.** Für einen eigenen Ton die Audiodatei in `public/assets/` ablegen und die URL als `warningSound` eintragen. Bis dahin verwendet das iPad zwei kurze Web-Audio-Töne.
 
 ## Tests

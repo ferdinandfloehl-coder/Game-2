@@ -6,7 +6,7 @@ const ticket = params.get('ticket');
 
 if (/^[2-9A-HJ-NP-Z]{5}$/.test(code ?? '') && /^[0-3]$/.test(player ?? '') &&
     /^[2-9A-HJ-NP-Z]{6}$/.test(pin ?? '') && /^[A-Za-z0-9_-]{20}$/.test(ticket ?? '')) {
-  const name = ['Grün', 'Orange', 'Blau', 'Rosa'][Number(player)];
+  const name = ['Grün', 'Gelb', 'Blau', 'Rot'][Number(player)];
   document.getElementById('pairing-help').textContent = 'Dieses iPhone vibriert für ' + name + '.';
   document.getElementById('pairing-player').textContent = name;
   document.getElementById('pairing-code').textContent = code;

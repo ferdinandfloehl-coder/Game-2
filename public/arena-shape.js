@@ -17,3 +17,11 @@ export function arenaArms({ width, height, cornerCutouts }) {
     { x: 0, y, w: width, h: height - y * 2 },
   ];
 }
+
+export function lampOrigin(map, actor) {
+  if (!map.lampOffset) return actor;
+  const sin = Math.sin(actor.angle);
+  const cos = Math.cos(actor.angle);
+  const { x, y } = map.lampOffset;
+  return { x: actor.x + cos * x - sin * y, y: actor.y + sin * x + cos * y };
+}

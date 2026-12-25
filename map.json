@@ -1,6 +1,21 @@
 {
-  "width": 36,
-  "height": 24,
-  "cornerCutouts": { "width": 6, "height": 4.5 },
+  "width": 38.4,
+  "height": 26,
+  "pixelsPerUnit": 40,
+  "collisionMask": "Waende.png",
+  "controlCutouts": { "width": 6.8, "height": 5.15 },
+  "lampOffset": { "x": 0.475, "y": 0.125 },
+  "spawns": {
+    "hunters": [
+      { "x": 23.375, "y": 9.55, "angle": 3.14 },
+      { "x": 13.25, "y": 12.75, "angle": 0 },
+      { "x": 25.5, "y": 15, "angle": 3.14 },
+      { "x": 14.8, "y": 18.125, "angle": -1.56 }
+    ],
+    "ghosts": [
+      { "x": 32.25, "y": 12.75, "angle": 3.14 },
+      { "x": 18.25, "y": 13.5, "angle": 0 }
+    ]
+  },
   "walls": []
 }
