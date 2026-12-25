@@ -290,6 +290,14 @@ body.in-game main { padding: 0; }
 }
 .result { max-width: 400px; padding: 25px; text-align: center; }
 .result p { margin: 9px 0 16px; }
+.round-overlay.finished {
+  place-items: end center; padding-bottom: max(10px, env(safe-area-inset-bottom));
+  background: linear-gradient(transparent 72%, #0a0c107f);
+  pointer-events: none;
+}
+.round-overlay.finished .result { padding: 10px 16px; pointer-events: auto; }
+.round-overlay.finished .result p { margin: 4px 0 8px; }
+.ghost-game .control.down .joystick { pointer-events: none; }
 
 .dash-setup {
   display: flex; justify-content: space-between; align-items: center; gap: 10px;

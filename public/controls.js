@@ -199,11 +199,12 @@ export function createControls(container, template, role, index, changed, { dash
     update(state) {
       players.forEach((player, id) => {
         const actor = isHost ? state.hunters[id] : state.ghosts.find(ghost => ghost.id === index);
+        const down = !actor || Boolean(actor.down);
         const value = Math.ceil(isHost ? actor?.charge ?? 0 : (actor?.health ?? 0) / (state.ghostCount === 2 ? 0.75 : 1));
         const level = actor?.warning ?? 0;
         const label = isHost
           ? (actor?.down ? 'Am Boden' : level === 2 ? 'Alarm' : level === 1 ? 'Geist nah' : '')
-          : (!actor ? 'Vertrieben' : actor.revealed || state.flash > 0 ? 'Sichtbar' :
+          : (down ? 'Ausgeschieden' : actor.revealed || state.flash > 0 ? 'Sichtbar' :
             actor.dashing ? 'Sprint' : actor.canGrab ? 'In Griffweite' : actor.cooldown > 0 ? 'Griff lädt' : '');
         player.panel.classList.toggle('warning', isHost && level > 0);
         player.panel.classList.toggle('near', isHost && level === 2);
@@ -211,11 +212,15 @@ export function createControls(container, template, role, index, changed, { dash
         const warningText = level === 2 ? 'GEIST SEHR NAH' : 'GEIST NAH';
         if (player.cornerWarning.textContent !== warningText) player.cornerWarning.textContent = warningText;
         player.action.classList.toggle('ready', Boolean(!isHost && actor?.canGrab));
-        player.panel.classList.toggle('down', isHost ? Boolean(actor?.down) : !actor);
+        player.panel.classList.toggle('down', down);
+        if (!isHost && player.action.disabled !== down) {
+          player.action.disabled = down;
+          if (down) reset();
+        }
         if (player.label.textContent !== label) player.label.textContent = label;
         if (player.dash) {
           const wait = actor?.dashCooldown ?? 0;
-          const ready = Boolean(actor && !actor.down && wait === 0);
+          const ready = !down && wait === 0;
           const text = wait > 0 ? (Math.ceil(wait * 10) / 10).toFixed(1).replace('.', ',') + ' s' : 'Dash';
           if (player.dashValue.textContent !== text) player.dashValue.textContent = text;
           if (player.dash.getAttribute('aria-disabled') !== String(!ready)) player.dash.setAttribute('aria-disabled', String(!ready));

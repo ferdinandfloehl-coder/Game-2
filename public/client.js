@@ -178,10 +178,11 @@ function connect() {
   });
 }
 
-function overlay(title, text, canReturn = false) {
+function overlay(title, text, { canReturn = false, finished = false } = {}) {
   $('result-title').textContent = title;
   $('result-text').textContent = text;
   $('result-button').hidden = !canReturn;
+  $('round-overlay').classList.toggle('finished', finished);
   $('round-overlay').hidden = false;
 }
 
@@ -302,7 +303,7 @@ function renderState(state) {
     const title = state.winner === 'hunters' ? 'Jägerteam gewinnt' : 'Geister gewinnen';
     const reason = state.winner === 'ghosts' ? 'Alle vier Jäger wurden erwischt.'
       : (seconds === 0 ? 'Das Jägerteam hat bis zum Morgen durchgehalten.' : 'Alle Geister wurden vertrieben.');
-    overlay(title, reason, role === 'host');
+    overlay(title, reason, { canReturn: role === 'host', finished: true });
   }
   if (role === 'host') {
     warningAudio.update(state.winner || room.paused || document.hidden

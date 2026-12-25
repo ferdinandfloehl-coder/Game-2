@@ -53,6 +53,26 @@ test('A ghost can grab a hunter and another hunter can revive them with light', 
   assert.ok(round.hunters[0].protection > 0);
 });
 
+test('A defeated ghost stays visible and immobile while the other ghost can keep playing', () => {
+  const round = createRound(open, 2, () => .5);
+  Object.assign(round.hunters[0], { x: 7, y: 11, angle: 0 });
+  Object.assign(round.ghosts[0], { x: 10, y: 11, angle: 0, health: .5 });
+  Object.assign(round.ghosts[1], { x: 24, y: 11 });
+  const inputs = noHunters();
+  inputs[0].action = true;
+  tickRound(round, open, inputs, [emptyInput(), emptyInput()], step);
+  const fallen = { id: 0, x: 10, y: 11, angle: 0, down: true };
+  assert.deepEqual(roundView(round, 'host').ghosts, [fallen]);
+  assert.deepEqual(roundView(round, 'ghost').ghosts[0], fallen);
+
+  const forward = { ...emptyInput(), x: 1, action: true, dash: true };
+  for (let frame = 0; frame < 70; frame++) tickRound(round, open, inputs, [forward, forward], step);
+  assert.equal(round.ghosts[0].health, 0);
+  assert.deepEqual(roundView(round, 'ghost').ghosts[0], fallen);
+  assert.ok(round.ghosts[1].x > 24);
+  assert.equal(round.winner, null);
+});
+
 test('Batteries spawn on walkable ground and restore charge on pickup', () => {
   const zero = () => 0;
   const round = createRound(wall, 2, zero);
@@ -287,6 +307,7 @@ test('Geistervilla wall pixels block actors and light while doorways and spawns 
   assert.equal(standsAt(190, 370), false);
   assert.equal(canSee(map, at(520, 100), at(600, 100)), false);
   assert.equal(canSee(map, at(520, 149), at(600, 149)), true);
+  for (let x = 520; x <= 600; x++) assert.ok(standsAt(x, 149));
 
   const round = createRound(map, 2, () => .5);
   assert.equal(round.hunters[0].x, 935 / 40);

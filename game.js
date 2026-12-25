@@ -292,10 +292,10 @@ export function roundView(round, role) {
     flash,
     hunters: round.hunters.map(({ id, x, y, angle, charge, lit, down, rescue, warning }) =>
       ({ id, x, y, angle, charge, lit, down, rescue, near: isHost && warning > 0, warning: isHost ? warning : 0 })),
-    ghosts: round.ghosts.filter(ghost => ghost.health > 0 &&
-      (!isHost || flash > 0 || ghost.revealed || ghost.dashTime > 0))
+    ghosts: round.ghosts.filter(ghost => !isHost || ghost.health === 0 || flash > 0 || ghost.revealed || ghost.dashTime > 0)
       .map(ghost => {
         const { id, x, y, angle, health, revealed, cooldown, dashTime, dashAngle, dashCooldown } = ghost;
+        if (health === 0) return { id, x, y, angle, down: true };
         return {
           id, x, y, angle, revealed, dashing: dashTime > 0, dashAngle,
           ...(!isHost && { health, cooldown, dashCooldown,

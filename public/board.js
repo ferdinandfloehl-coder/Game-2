@@ -124,13 +124,75 @@ function drawDash(ctx, actor, color) {
   ctx.restore();
 }
 
+const fallenLegs = new Path2D('M 13 16 L 8 13 L 4 8 M 12 18 L 8 21 L 7 28');
+const fallenArms = new Path2D('M 15 13 L 17 7 L 21 5 M 16 19 L 19 24 L 24 24');
+const fallenSpirit = new Path2D(
+  'M 28 17 C 28 11 22 8 17 10 C 12 11 10 16 4 16 C 5 19 8 20 11 20 C 9 22 7 22 5 22 ' +
+  'C 10 25 14 23 17 23 C 24 25 28 22 28 17 Z',
+);
+const closedEyes = new Path2D('M 19 16 Q 21 18 23 16 M 23 20 Q 25 21 26 19');
+
+function drawFallenActor(ctx, kind, color, size) {
+  ctx.scale(size / 32, size / 32);
+  ctx.translate(-16, -16);
+  ctx.fillStyle = '#10172273';
+  ctx.beginPath();
+  ctx.ellipse(16, 20, 13, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#283137';
+  if (kind === 'ghost') {
+    ctx.fillStyle = '#c9d8db';
+    ctx.lineWidth = 2;
+    ctx.fill(fallenSpirit);
+    ctx.stroke(fallenSpirit);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.1;
+    ctx.stroke(fallenSpirit);
+    ctx.strokeStyle = '#414959';
+    ctx.lineWidth = 1.45;
+    ctx.stroke(closedEyes);
+    return;
+  }
+
+  ctx.lineWidth = 5.2;
+  ctx.stroke(fallenLegs);
+  ctx.stroke(fallenArms);
+  ctx.strokeStyle = '#59606b';
+  ctx.lineWidth = 2.8;
+  ctx.stroke(fallenLegs);
+  ctx.strokeStyle = color;
+  ctx.stroke(fallenArms);
+
+  ctx.fillStyle = color;
+  ctx.strokeStyle = '#333b36';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.ellipse(14.5, 16, 6, 4.5, -.11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(22, 15, 5, 4.8, .12, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.strokeStyle = '#25303a';
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  ctx.moveTo(25, 27);
+  ctx.lineTo(29, 24);
+  ctx.stroke();
+}
+
 function drawActor(ctx, actor, kind, color, current) {
   const { x, y, angle, down } = actor;
   const image = portraits[kind][actor.id];
   drawDash(ctx, actor, color);
   ctx.save();
   ctx.translate(x, y);
-  ctx.globalAlpha = down ? .62 : 1;
+  ctx.globalAlpha = down ? .88 : 1;
 
   if (actor.warning > 0) {
     ctx.strokeStyle = actor.warning === 2 ? color : color + '88';
@@ -148,7 +210,7 @@ function drawActor(ctx, actor, kind, color, current) {
     ctx.stroke();
   }
 
-  if (current) {
+  if (current && !down) {
     ctx.strokeStyle = '#f2edfc';
     ctx.lineWidth = .07;
     ctx.beginPath();
@@ -157,7 +219,9 @@ function drawActor(ctx, actor, kind, color, current) {
   }
   ctx.rotate(angle);
   const spriteSize = assets.spriteSize ?? 1.1;
-  if (image?.complete && image.naturalWidth) {
+  if (down) {
+    drawFallenActor(ctx, kind, color, spriteSize);
+  } else if (image?.complete && image.naturalWidth) {
     ctx.drawImage(image, -spriteSize / 2, -spriteSize / 2, spriteSize, spriteSize);
   } else {
     ctx.fillStyle = color;
@@ -173,7 +237,7 @@ function drawActor(ctx, actor, kind, color, current) {
     }
     ctx.fill();
     ctx.stroke();
-    if (kind === 'hunter' && !down) {
+    if (kind === 'hunter') {
       ctx.fillStyle = '#f7f5ea';
       ctx.fillRect(.31, -.12, .23, .24);
       ctx.strokeRect(.31, -.12, .23, .24);
@@ -186,8 +250,8 @@ function drawActor(ctx, actor, kind, color, current) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#14141a';
-  if (!image?.naturalWidth) {
-    ctx.fillText(down ? '×' : actor.id + 1, x, y);
+  if (!down && !image?.naturalWidth) {
+    ctx.fillText(actor.id + 1, x, y);
   } else {
     ctx.fillStyle = color;
     ctx.strokeStyle = '#131621';
@@ -460,10 +524,16 @@ export function createBoard(canvas, map, role, localId, { controlContainer, onFr
     for (const { hunter, origin, shape: beam } of beams) {
       drawLight(ctx, origin, hunter.angle, HUNTER_COLORS[hunter.id], beam, world.beamRange, beamAngle);
     }
-    if (role === 'ghost') drawWarningRings(ctx, ghosts.find(ghost => ghost.id === localId), world);
+    if (role === 'ghost') drawWarningRings(ctx, ghosts.find(ghost => ghost.id === localId && !ghost.down), world);
     for (const battery of batteries) drawBattery(ctx, battery);
-    for (const hunter of hunters) drawActor(ctx, hunter, 'hunter', HUNTER_COLORS[hunter.id], false);
-    for (const ghost of ghosts) drawActor(ctx, ghost, 'ghost', GHOST_COLORS[ghost.id], role === 'ghost' && localId === ghost.id);
+    for (const down of [true, false]) {
+      for (const hunter of hunters) {
+        if (Boolean(hunter.down) === down) drawActor(ctx, hunter, 'hunter', HUNTER_COLORS[hunter.id], false);
+      }
+      for (const ghost of ghosts) {
+        if (Boolean(ghost.down) === down) drawActor(ctx, ghost, 'ghost', GHOST_COLORS[ghost.id], role === 'ghost' && localId === ghost.id);
+      }
+    }
     ctx.restore();
     rendered = { hunters, ghosts, batteries, flash };
   }

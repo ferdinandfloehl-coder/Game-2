@@ -159,7 +159,10 @@ export async function makeServer({ map } = {}) {
   let maxGap = 0;
   let droppedMs = 0;
 
-  const ready = room => Boolean(room.host.socket && room.ghosts.filter(slot => slot?.socket).length === room.ghostCount);
+  function ready(room, starting = false) {
+    return Boolean(room.host.socket) && room.ghosts.every((slot, index) =>
+      slot?.socket || (!starting && room.round?.ghosts[index]?.health === 0));
+  }
 
   function announce(room) {
     const message = { type: 'room', room: roomInfo(room) };
@@ -363,7 +366,7 @@ export async function makeServer({ map } = {}) {
         room.world = normalizeWorldSettings(message.world);
         if (DASH_MODES.includes(message.dashMode)) room.dashMode = message.dashMode;
         announce(room);
-      } else if (message.type === 'start' && (!room.round || room.round.winner) && ready(room)) {
+      } else if (message.type === 'start' && (!room.round || room.round.winner) && ready(room, true)) {
         room.round = createRound(map, Math.max(1, room.ghostCount), Math.random, room.movement, room.dashMode, room.world);
         for (const player of [room.host, ...room.ghosts.filter(Boolean)]) {
           player.inputs = [];
@@ -383,7 +386,8 @@ export async function makeServer({ map } = {}) {
       if (slot.socket !== socket) return;
       slot.socket = null;
       if (role !== 'speaker') {
-        for (const player of [room.host, ...room.ghosts.filter(Boolean)]) {
+        const affected = ready(room) ? [slot] : [room.host, ...room.ghosts.filter(Boolean)];
+        for (const player of affected) {
           player.inputs = [];
           player.dashRequested = false;
         }

@@ -40,13 +40,13 @@ Für getrennte Bluetooth-Boxen braucht jede Box eine eigene Audioquelle, etwa ei
 
 Du kannst auch den Tonempfänger unter `/box` als eigenes Symbol zum Home-Bildschirm hinzufügen. Beim Start für einen neuen Raum gibst du die aktuellen Koppeldaten ein.
 
-Für einen Test mit iPad und einem einzigen iPhone **Test ohne Geister-Handy** wählen, den Tonempfänger für Grün verbinden und **Test starten**. Ein automatischer Geist nähert sich Grün und löst beide Warnstufen aus.
+Für einen Toncheck am iPad **Ton aktivieren**, dann **Test ohne Geister-Handy** und **Test starten** wählen. Ein automatischer Geist nähert sich Grün und löst beide Warnstufen aus. Wenn Grün einen verbundenen Tonempfänger hat, hörst du den Warnton dort.
 
 ## Tempo und Diagnose
 
 Öffne in der iPad-Lobby **Spieleinstellungen**, um Lauf- und Schwenktempo, Reichweite und Breite des Lichtkegels, Akkuverbrauch, Rundendauer, Blitzintervall und Blitzdauer sowie Geister-Sprint, Griffweite und Warnkreise einzustellen. Mit **Für die nächste Runde übernehmen** gelten die Werte für den ganzen Raum.
 
-Die Jäger sehen die gesamte Karte und ihre Batterien. Lichtkegel und Gewitterblitze machen Geister vorübergehend sichtbar. Beim Dash wird der Geist ebenfalls kurz sichtbar. Die Lichttaste zeigt den aktuellen Akkustand. Der Geister-Bildschirm zeigt den äußeren Warnkreis gestrichelt und den inneren Alarmkreis durchgezogen. Die betroffene Armatur leuchtet am größeren Abstand sanft und blinkt am kleineren Abstand kräftig. Der Geist sieht „In Griffweite“, sobald er zupacken kann.
+Die Jäger sehen die gesamte Karte und ihre Batterien. Lichtkegel und Gewitterblitze machen Geister vorübergehend sichtbar. Beim Dash wird der Geist ebenfalls kurz sichtbar. Die Lichttaste zeigt den aktuellen Akkustand. Der Geister-Bildschirm zeigt den äußeren Warnkreis gestrichelt und den inneren Alarmkreis durchgezogen. Die betroffene Armatur leuchtet am größeren Abstand sanft und blinkt am kleineren Abstand kräftig. Der Geist sieht „In Griffweite“, sobald er zupacken kann. Ausgeschaltete Figuren bleiben sichtbar liegen. Jäger können mit Licht wieder aufstehen, Geister scheiden für den Rest der Runde aus.
 
 **Diagnose** zeigt während der Runde Bildrate, Bildabstände, WebSocket-Rundlaufzeit, eingehende Spielzustände und den Servertakt. Bei Rucklern den Bericht kopieren oder als JSON laden. Er enthält Messwerte und Verbindungsereignisse der letzten Runde, aber keine Einladungslinks oder Anmeldedaten.
 
@@ -54,7 +54,7 @@ Die Jäger sehen die gesamte Karte und ihre Batterien. Lichtkegel und Gewitterbl
 
 - **Kollision.** [map.json](map.json) verwendet `Waende.png` als Pixelmaske. Weiß blockiert Bewegung und Licht. Der Außenbereich wird beim Laden gesperrt. 40 Kartenpixel entsprechen einem Spielfeld. Startpunkte und Bereiche für die iPad-Steuerungen stehen in derselben Datei. Nach einer Änderung den Server neu starten.
 - **Oberfläche.** `Map.png` und `Waende.png` liegen deckungsgleich mit 1536 × 1040 Pixeln vor. Die Pfade zur Karte, zu den Figuren und zum Lichtkegel stehen in [config.js](public/assets/config.js).
-- **Figuren.** Die 2x-Sprites werden zentriert und als 74 × 74 Kartenpixel gezeichnet. Der Lichtkegel beginnt an der Lampe und endet an der ersten Wand.
+- **Figuren.** Die 2x-Sprites werden zentriert und als 68 × 68 Kartenpixel gezeichnet. Der Lichtkegel beginnt an der Lampe und endet an der ersten Wand.
 - **Warntöne.** Die WAV-Dateien liegen in `public/assets/`. Ihre Pfade stehen in `warningSounds` in der Reihenfolge Grün, Gelb, Blau und Rot.
 
 ## Tests
