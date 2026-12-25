@@ -146,6 +146,17 @@ test('Everyone spawns within walkable space', () => {
   assert.throws(() => loadMap({ width: 32, height: 20, walls: [{ x: 0, y: 0, w: 32, h: 20 }] }));
 });
 
+test('Ghosts start each round with the configured health for their game mode', () => {
+  const settings = { ghostHealthSolo: 150, ghostHealthDuo: 45 };
+  const solo = createRound(open, 1, Math.random, undefined, undefined, settings);
+  const duo = createRound(open, 2, Math.random, undefined, undefined, settings);
+  const readHealth = round => roundView(round, 'ghost').ghosts.map(({ health, maxHealth }) => [health, maxHealth]);
+
+  assert.deepEqual(readHealth(solo), [[150, 150]]);
+  assert.deepEqual(readHealth(duo), [[45, 45], [45, 45]]);
+  assert.deepEqual(readHealth(createRound(open, 2)), [[75, 75], [75, 75]]);
+});
+
 test('Room settings apply distinct running and turning speeds to both teams', () => {
   const round = createRound(open, 1, Math.random, {
     hunterSpeed: 3, hunterLightSpeed: 2, ghostSpeed: 6, hunterTurn: 90, ghostTurn: 180,

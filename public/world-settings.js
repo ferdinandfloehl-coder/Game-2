@@ -1,4 +1,8 @@
 export const WORLD_SETTING_GROUPS = {
+  'Geister-Leben': {
+    ghostHealthSolo: { label: 'Startleben mit einem Geist', min: 10, max: 250, step: 5, value: 100, unit: 'LP' },
+    ghostHealthDuo: { label: 'Startleben pro Geist bei zwei Geistern', min: 10, max: 250, step: 5, value: 75, unit: 'LP' },
+  },
   'Taschenlampe': {
     beamRange: { label: 'Reichweite', min: 2, max: 14, step: 0.1, value: 5.5, unit: 'Feld' },
     beamWidth: { label: 'Lichtkegelbreite', min: 12, max: 110, step: 1, value: 57, unit: '°' },

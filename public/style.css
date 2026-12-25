@@ -439,7 +439,7 @@ body.in-game main { padding: 0; }
   .ghost-game .control-status .meter-row {
     grid-template-columns: minmax(0, 1fr); gap: 2px; margin: 4px 0 0;
   }
-  .ghost-game .meter-text { text-align: left; }
+  .ghost-game .meter-text { text-align: left; font-size: clamp(.64rem, 1.53vw, .84rem); }
   .ghost-game .meter { order: 1; }
   .ghost-game .range-legend { display: none; }
   .ghost-game .joystick {

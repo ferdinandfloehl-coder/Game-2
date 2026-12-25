@@ -44,7 +44,7 @@ Für einen Toncheck am iPad **Ton aktivieren**, dann **Test ohne Geister-Handy**
 
 ## Tempo und Diagnose
 
-Öffne in der iPad-Lobby **Spieleinstellungen**, um Lauf- und Schwenktempo, Lichtkegel, Akkuverbrauch, Wiederbelebungszeit, Rundendauer und Gewitter einzustellen. Unter **Geist – Radien und Packreichweite** findest du die Regler für beide Warnkreise und die Reichweite beim Packen. Mit **Für die nächste Runde übernehmen** gelten die Werte für den ganzen Raum.
+Öffne in der iPad-Lobby **Spieleinstellungen**, um Lauf- und Schwenktempo, Lichtkegel, Akkuverbrauch, Wiederbelebungszeit, Rundendauer und Gewitter einzustellen. Unter **Geister-Leben** stellst du die Startlebenspunkte für einen Geist oder pro Geist bei zwei Geistern ein. Unter **Geist – Radien und Packreichweite** findest du die Regler für beide Warnkreise und die Reichweite beim Packen. Mit **Für die nächste Runde übernehmen** gelten die Werte für den ganzen Raum.
 
 Die Jäger sehen die gesamte Karte und ihre Batterien. Lichtkegel und Gewitterblitze machen Geister vorübergehend sichtbar. Beim Dash wird der Geist ebenfalls kurz sichtbar. Die Lichttaste zeigt den aktuellen Akkustand. Der Geister-Bildschirm zeigt den äußeren Warnkreis gestrichelt und den inneren Alarmkreis durchgezogen. Die betroffene Armatur leuchtet am größeren Abstand sanft und blinkt am kleineren Abstand kräftig. Der Geist sieht „In Griffweite“, sobald er zupacken kann. Ausgeschaltete Figuren bleiben sichtbar liegen. Jäger können mit Licht wieder aufstehen, Geister scheiden für den Rest der Runde aus.
 

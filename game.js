@@ -78,7 +78,7 @@ function nextFlash(world, random) {
 
 export function createRound(map, ghostCount, random = Math.random, movement, dashMode = DEFAULT_DASH_MODE, worldSettings) {
   const world = normalizeWorldSettings(worldSettings);
-  const maxHealth = ghostCount === 1 ? 100 : 75;
+  const maxHealth = ghostCount === 2 ? world.ghostHealthDuo : world.ghostHealthSolo;
   const occupied = [];
   function spawn(id, u, v, angle, authored) {
     const preferred = authored && [authored.x, authored.y].every(Number.isFinite);
