@@ -1,4 +1,4 @@
-import { arenaArms, cornerObstacles, lampOrigin } from './arena-shape.js';
+import { arenaArms, cornerObstacles, firstWallHit, lampOrigin, wallsInArea } from './arena-shape.js';
 import { assets } from './assets/config.js';
 import { GHOST_COLORS, HUNTER_COLORS } from './controls.js';
 
@@ -15,46 +15,16 @@ const portraits = { hunter: images(assets.hunters), ghost: images(assets.ghosts)
 const [mapArt, lightCone] = images([assets.mapArt, assets.lightCone]);
 const actorImages = [...new Set([...portraits.hunter, ...portraits.ghost, lightCone].filter(Boolean))];
 
-function rayLimit(obstacles, x, y, dx, dy, radius) {
-  let extent = radius;
-  for (const obstacle of obstacles) {
-    let entryX = -Infinity;
-    let exitX = Infinity;
-    if (dx) {
-      const first = (obstacle.x - x) / dx;
-      const second = (obstacle.x + obstacle.w - x) / dx;
-      entryX = Math.min(first, second);
-      exitX = Math.max(first, second);
-    } else if (x < obstacle.x || x > obstacle.x + obstacle.w) {
-      continue;
-    }
-
-    let entryY = -Infinity;
-    let exitY = Infinity;
-    if (dy) {
-      const first = (obstacle.y - y) / dy;
-      const second = (obstacle.y + obstacle.h - y) / dy;
-      entryY = Math.min(first, second);
-      exitY = Math.max(first, second);
-    } else if (y < obstacle.y || y > obstacle.y + obstacle.h) {
-      continue;
-    }
-
-    const entry = Math.max(0, entryX, entryY);
-    if (entry <= Math.min(exitX, exitY)) extent = Math.min(extent, entry);
-  }
-  return extent;
-}
-
 function visibleSector(obstacles, x, y, angle, spread, radius) {
   const shape = new Path2D();
   shape.moveTo(x, y);
+  const nearby = wallsInArea(obstacles, x - radius, y - radius, x + radius, y + radius);
   const rays = 72;
   for (let ray = 0; ray <= rays; ray++) {
     const heading = angle - spread / 2 + (ray / rays) * spread;
     const dx = Math.cos(heading);
     const dy = Math.sin(heading);
-    const extent = rayLimit(obstacles, x, y, dx, dy, radius);
+    const extent = Math.min(radius, firstWallHit(nearby, x, y, dx, dy, radius));
     shape.lineTo(x + dx * extent, y + dy * extent);
   }
   shape.closePath();
@@ -281,7 +251,8 @@ function drawBattery(ctx, battery) {
 }
 
 function interpolate(older, newer, t) {
-  if (!older || older.down !== newer.down || older.revealed !== newer.revealed) return newer;
+  if (!older || t === 1 || older.down !== newer.down || older.revealed !== newer.revealed ||
+      (older.x === newer.x && older.y === newer.y && older.angle === newer.angle)) return newer;
   const angle = newer.angle - older.angle;
   return {
     ...newer,
@@ -390,6 +361,7 @@ export function createBoard(canvas, map, role, localId, { controlContainer, onFr
   const floorContext = floorCanvas.getContext('2d');
   const shape = outlineFor(map);
   const obstacles = [...map.walls, ...cornerObstacles(map)];
+  const beamCache = [];
   const reducedFlash = matchMedia('(prefers-reduced-motion: reduce)');
   const beamAngle = world.beamWidth * Math.PI / 180;
   let frame = 0;
@@ -480,6 +452,20 @@ export function createBoard(canvas, map, role, localId, { controlContainer, onFr
     });
   }
 
+  function beamFor(hunter) {
+    const cached = beamCache[hunter.id];
+    if (cached?.x === hunter.x && cached.y === hunter.y && cached.angle === hunter.angle) return cached;
+
+    const origin = lampOrigin(map, hunter);
+    const dx = origin.x - hunter.x;
+    const dy = origin.y - hunter.y;
+    const blocked = (dx || dy) && firstWallHit(obstacles, hunter.x, hunter.y, dx, dy, 1) !== Infinity;
+    const shape = blocked ? null : visibleSector(obstacles, origin.x, origin.y, hunter.angle, beamAngle, world.beamRange);
+    const beam = { x: hunter.x, y: hunter.y, angle: hunter.angle, origin, shape };
+    beamCache[hunter.id] = beam;
+    return beam;
+  }
+
   function draw(now) {
     frame = requestAnimationFrame(draw);
     onFrame?.(now);
@@ -502,20 +488,6 @@ export function createBoard(canvas, map, role, localId, { controlContainer, onFr
     ctx.setTransform(canvas.width / map.width, 0, 0, canvas.height / map.height, 0, 0);
     ctx.save();
     ctx.clip(shape);
-    const beams = [];
-    for (const hunter of hunters) {
-      if (!hunter.lit) continue;
-      const origin = lampOrigin(map, hunter);
-      const dx = origin.x - hunter.x;
-      const dy = origin.y - hunter.y;
-      const offset = Math.hypot(dx, dy);
-      if (offset > 0 && rayLimit(obstacles, hunter.x, hunter.y, dx / offset, dy / offset, offset) < offset) continue;
-      beams.push({
-        hunter,
-        origin,
-        shape: visibleSector(obstacles, origin.x, origin.y, hunter.angle, beamAngle, world.beamRange),
-      });
-    }
     if (role === 'host' && flash < 1) {
       ctx.fillStyle = 'rgba(3, 5, 11, ' + (.18 * (1 - flash)) + ')';
       ctx.fillRect(0, 0, map.width, map.height);
@@ -524,8 +496,10 @@ export function createBoard(canvas, map, role, localId, { controlContainer, onFr
       ctx.fillStyle = 'rgba(187, 211, 255, ' + (flash * .18) + ')';
       ctx.fillRect(0, 0, map.width, map.height);
     }
-    for (const { hunter, origin, shape: beam } of beams) {
-      drawLight(ctx, origin, hunter.angle, HUNTER_COLORS[hunter.id], beam, world.beamRange, beamAngle);
+    for (const hunter of hunters) {
+      if (!hunter.lit) continue;
+      const { origin, shape: beam } = beamFor(hunter);
+      if (beam) drawLight(ctx, origin, hunter.angle, HUNTER_COLORS[hunter.id], beam, world.beamRange, beamAngle);
     }
     if (role === 'ghost') drawWarningRings(ctx, ghosts.find(ghost => ghost.id === localId && !ghost.down), world);
     for (const battery of batteries) drawBattery(ctx, battery);

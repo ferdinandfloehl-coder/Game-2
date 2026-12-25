@@ -18,7 +18,7 @@ export function createControls(container, template, role, index, changed, { dash
   const colors = isHost ? HUNTER_COLORS : [GHOST_COLORS[index]];
 
   function read() {
-    return players.map(({ vector, pressed, layout, alternate, keyboardAction }) => {
+    return players.map(({ vector, pressed, layout, alternate, keyboardAction, action: button }) => {
       const [up, left, down, right, action] = layout;
       const isPressed = key => keys.has(key) || Boolean(alternate && keys.has(alternate[layout.indexOf(key)]));
       const x = Number(isPressed(right)) - Number(isPressed(left));
@@ -27,7 +27,7 @@ export function createControls(container, template, role, index, changed, { dash
       return {
         x: vector.x || vector.y ? vector.x : x / length,
         y: vector.x || vector.y ? vector.y : y / length,
-        action: pressed || keyboardAction || isPressed(action),
+        action: !button.disabled && (pressed || keyboardAction || isPressed(action)),
       };
     });
   }
@@ -72,16 +72,19 @@ export function createControls(container, template, role, index, changed, { dash
       dashButton.remove();
     }
     const meter = panel.querySelector('.meter');
-    meter.setAttribute('aria-valuenow', '100');
-    meter.setAttribute('aria-label', name + ' · ' + (isHost ? 'Akku' : 'Energie'));
-    const percent = panel.querySelector('.meter-text');
+    meter.setAttribute('aria-label', name + ' · ' + (isHost ? 'Akku' : 'Leben'));
+    const meterText = panel.querySelector('.meter-text');
     if (isHost) {
-      percent.id = 'hunter-charge-' + id;
-      action.setAttribute('aria-describedby', percent.id);
+      meter.setAttribute('aria-valuenow', '100');
+      meterText.id = 'hunter-charge-' + id;
+      action.setAttribute('aria-describedby', meterText.id);
+    } else {
+      meterText.textContent = '–';
+      panel.querySelector('.meter-name').hidden = false;
     }
 
     const player = {
-      panel, meter, percent, action, buttonCharge, cornerWarning, dash, dashValue, vector: { x: 0, y: 0 }, pressed: false, keyboardAction: false,
+      panel, meter, meterText, action, buttonCharge, cornerWarning, dash, dashValue, vector: { x: 0, y: 0 }, pressed: false, keyboardAction: false,
       layout: isHost ? hunterKeys[id] : ghostKeys, alternate: isHost ? null : ghostAlt,
     };
     let stickPointer = null;
@@ -157,7 +160,7 @@ export function createControls(container, template, role, index, changed, { dash
       }, { ...listener, passive: true });
     }
     action.addEventListener('pointerdown', event => {
-      if (!startsGesture(actionPointer, event) || (event.pointerType !== 'touch' && event.button !== 0)) return;
+      if (action.disabled || !startsGesture(actionPointer, event) || (event.pointerType !== 'touch' && event.button !== 0)) return;
       event.preventDefault();
       actionPointer = { id: event.pointerId, type: event.pointerType, captured: capture(action, event) };
       player.pressed = true;
@@ -187,16 +190,20 @@ export function createControls(container, template, role, index, changed, { dash
       });
     }
 
-    player.clear = () => {
-      const stickId = stickPointer?.id;
+    player.clearAction = () => {
       const actionId = actionPointer?.id;
-      stickPointer = null;
       actionPointer = null;
-      if (stickId !== undefined && stick.hasPointerCapture(stickId)) stick.releasePointerCapture(stickId);
       if (actionId !== undefined && action.hasPointerCapture(actionId)) action.releasePointerCapture(actionId);
-      player.vector = { x: 0, y: 0 };
       player.pressed = false;
       player.keyboardAction = false;
+    };
+
+    player.clear = () => {
+      const stickId = stickPointer?.id;
+      stickPointer = null;
+      if (stickId !== undefined && stick.hasPointerCapture(stickId)) stick.releasePointerCapture(stickId);
+      player.clearAction();
+      player.vector = { x: 0, y: 0 };
       knob.style.transform = '';
     };
 
@@ -238,11 +245,12 @@ export function createControls(container, template, role, index, changed, { dash
       players.forEach((player, id) => {
         const actor = isHost ? state.hunters[id] : state.ghosts.find(ghost => ghost.id === index);
         const down = !actor || Boolean(actor.down);
-        const value = Math.ceil(isHost ? actor?.charge ?? 0 : (actor?.health ?? 0) / (state.ghostCount === 2 ? 0.75 : 1));
+        const max = isHost ? 100 : actor?.maxHealth ?? 100;
+        const value = Math.ceil(isHost ? actor?.charge ?? 0 : actor?.health ?? 0);
         const level = actor?.warning ?? 0;
         const label = isHost
           ? (actor?.down ? 'Am Boden' : level === 2 ? 'Alarm' : level === 1 ? 'Geist nah' : '')
-          : (down ? 'Ausgeschieden' : actor.revealed || state.flash > 0 ? 'Sichtbar' :
+          : (down ? 'Ausgeschieden' : actor.lit ? 'Im Licht' : actor.revealed || state.flash > 0 ? 'Sichtbar' :
             actor.dashing ? 'Sprint' : actor.canGrab ? 'In Griffweite' : actor.cooldown > 0 ? 'Griff lädt' : '');
         player.panel.classList.toggle('warning', isHost && level > 0);
         player.panel.classList.toggle('near', isHost && level === 2);
@@ -250,10 +258,18 @@ export function createControls(container, template, role, index, changed, { dash
         const warningText = level === 2 ? 'GEIST SEHR NAH' : 'GEIST NAH';
         if (player.cornerWarning.textContent !== warningText) player.cornerWarning.textContent = warningText;
         player.action.classList.toggle('ready', Boolean(!isHost && actor?.canGrab));
+        const becameDown = down && !player.panel.classList.contains('down');
         player.panel.classList.toggle('down', down);
-        if (!isHost && player.action.disabled !== down) {
-          player.action.disabled = down;
-          if (down) reset();
+        if (!isHost) {
+          const blocked = down || actor.lit || actor.revealed;
+          if (player.action.disabled !== blocked) {
+            player.action.disabled = blocked;
+            if (blocked) {
+              player.clearAction();
+              publish();
+            }
+          }
+          if (becameDown) reset();
         }
         if (player.label.textContent !== label) player.label.textContent = label;
         if (player.dash) {
@@ -264,11 +280,13 @@ export function createControls(container, template, role, index, changed, { dash
           if (player.dash.getAttribute('aria-disabled') !== String(!ready)) player.dash.setAttribute('aria-disabled', String(!ready));
           player.dash.classList.toggle('active', Boolean(actor?.dashing));
         }
-        if (player.percent.textContent !== value + '%') {
-          player.percent.textContent = value + '%';
-          if (isHost) player.buttonCharge.textContent = value + '%';
+        const meterLabel = isHost ? value + '%' : value + ' / ' + max;
+        if (player.meterText.textContent !== meterLabel) {
+          player.meterText.textContent = meterLabel;
+          if (isHost) player.buttonCharge.textContent = meterLabel;
+          player.meter.setAttribute('aria-valuemax', max);
           player.meter.setAttribute('aria-valuenow', value);
-          player.meter.firstElementChild.style.width = value + '%';
+          player.meter.firstElementChild.style.width = (value / max * 100) + '%';
         }
       });
     },

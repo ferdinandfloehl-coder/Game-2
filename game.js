@@ -1,10 +1,11 @@
-import { cornerObstacles, lampOrigin } from './public/arena-shape.js';
+import { cornerObstacles, firstWallHit, lampOrigin, wallsInArea } from './public/arena-shape.js';
 import { DASH_MODES, DEFAULT_DASH_MODE, normalizeMovement } from './public/movement.js';
 import { normalizeWorldSettings } from './public/world-settings.js';
 
 export const HUNTER_COUNT = 4;
 const PLAYER_RADIUS = 0.39;
 const MAX_LIGHT = 100;
+const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
 
 export function loadMap(data) {
   const { width, height, walls = [], cornerCutouts = null, controlCutouts = cornerCutouts, lampOffset, spawns } = data;
@@ -39,39 +40,24 @@ export function loadMap(data) {
   return { ...map, walkable };
 }
 
-export function canStand(map, x, y) {
-  if (x < PLAYER_RADIUS || y < PLAYER_RADIUS || x > map.width - PLAYER_RADIUS || y > map.height - PLAYER_RADIUS) {
-    return false;
+function touchingWall(obstacles, x, y) {
+  for (const wall of obstacles) {
+    if (x <= wall.x - PLAYER_RADIUS || x >= wall.x + wall.w + PLAYER_RADIUS ||
+        y <= wall.y - PLAYER_RADIUS || y >= wall.y + wall.h + PLAYER_RADIUS) continue;
+    const dx = x - clamp(x, wall.x, wall.x + wall.w);
+    const dy = y - clamp(y, wall.y, wall.y + wall.h);
+    if (dx * dx + dy * dy < PLAYER_RADIUS * PLAYER_RADIUS) return wall;
   }
-  return !map.collision.some(wall => {
-    const nearX = Math.max(wall.x, Math.min(x, wall.x + wall.w));
-    const nearY = Math.max(wall.y, Math.min(y, wall.y + wall.h));
-    return Math.hypot(x - nearX, y - nearY) < PLAYER_RADIUS;
-  });
+  return null;
+}
+
+export function canStand(map, x, y) {
+  return x >= PLAYER_RADIUS && x <= map.width - PLAYER_RADIUS &&
+    y >= PLAYER_RADIUS && y <= map.height - PLAYER_RADIUS && !touchingWall(map.collision, x, y);
 }
 
 export function canSee(map, from, to) {
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  return !map.collision.some(wall => {
-    let entry = 0;
-    let exit = 1;
-    for (const [origin, delta, min, max] of [
-      [from.x, dx, wall.x, wall.x + wall.w],
-      [from.y, dy, wall.y, wall.y + wall.h],
-    ]) {
-      if (delta === 0) {
-        if (origin < min || origin > max) return false;
-        continue;
-      }
-      const first = (min - origin) / delta;
-      const second = (max - origin) / delta;
-      entry = Math.max(entry, Math.min(first, second));
-      exit = Math.min(exit, Math.max(first, second));
-      if (entry > exit) return false;
-    }
-    return true;
-  });
+  return firstWallHit(map.collision, from.x, from.y, to.x - from.x, to.y - from.y, 1) === Infinity;
 }
 
 export const emptyInput = () => ({ x: 0, y: 0, action: false, dash: false });
@@ -92,6 +78,7 @@ function nextFlash(world, random) {
 
 export function createRound(map, ghostCount, random = Math.random, movement, dashMode = DEFAULT_DASH_MODE, worldSettings) {
   const world = normalizeWorldSettings(worldSettings);
+  const maxHealth = ghostCount === 1 ? 100 : 75;
   const occupied = [];
   function spawn(id, u, v, angle, authored) {
     const preferred = authored && [authored.x, authored.y].every(Number.isFinite);
@@ -128,7 +115,9 @@ export function createRound(map, ghostCount, random = Math.random, movement, das
       ...hunter, charge: MAX_LIGHT, lit: false, down: false, rescue: 0, protection: 1, warning: 0, warningInterval: 0,
     })),
     ghosts: [[0.43, 0.50], [0.57, 0.50]].slice(0, ghostCount).map(([x, y], id) => ({
-      ...spawn(id, x, y, 0, map.spawns?.ghosts?.[id]), dashAngle: 0, dashCooldown: 0, dashTime: 0, health: ghostCount === 1 ? 100 : 75, exposure: 0, cooldown: 0, revealed: false,
+      ...spawn(id, x, y, 0, map.spawns?.ghosts?.[id]),
+      dashAngle: 0, dashCooldown: 0, dashTime: 0, health: maxHealth, maxHealth,
+      exposure: 0, cooldown: 0, revealed: false, lit: false,
     })),
   };
 }
@@ -141,10 +130,40 @@ function move(actor, input, speed, turnSpeed, dt, map) {
   const turnLimit = turnSpeed * Math.PI / 180 * dt;
   const angle = actor.angle + Math.max(-turnLimit, Math.min(turnLimit, shortestTurn));
   actor.angle = Math.atan2(Math.sin(angle), Math.cos(angle));
-  const x = actor.x + input.x * speed * dt;
-  const y = actor.y + input.y * speed * dt;
-  if (canStand(map, x, actor.y)) actor.x = x;
-  if (canStand(map, actor.x, y)) actor.y = y;
+  const travel = Math.hypot(input.x, input.y) * speed * dt;
+  const steps = Math.max(1, Math.ceil(travel / (PLAYER_RADIUS / 2)));
+  const dx = input.x * speed * dt / steps;
+  const dy = input.y * speed * dt / steps;
+  const reach = travel + PLAYER_RADIUS;
+  const nearby = wallsInArea(map.collision, actor.x - reach, actor.y - reach, actor.x + reach, actor.y + reach);
+  for (let step = 0; step < steps; step++) {
+    const x = clamp(actor.x + dx, PLAYER_RADIUS, map.width - PLAYER_RADIUS);
+    const y = clamp(actor.y + dy, PLAYER_RADIUS, map.height - PLAYER_RADIUS);
+    const wall = touchingWall(nearby, x, y);
+    if (!wall) {
+      actor.x = x;
+      actor.y = y;
+      continue;
+    }
+
+    // Keep the part of the movement that runs along the wall or around its corner.
+    const nx = actor.x - clamp(actor.x, wall.x, wall.x + wall.w);
+    const ny = actor.y - clamp(actor.y, wall.y, wall.y + wall.h);
+    const towardWall = dx * nx + dy * ny;
+    if (towardWall < 0) {
+      const projection = towardWall / (nx * nx + ny * ny);
+      const slideX = clamp(actor.x + dx - nx * projection, PLAYER_RADIUS, map.width - PLAYER_RADIUS);
+      const slideY = clamp(actor.y + dy - ny * projection, PLAYER_RADIUS, map.height - PLAYER_RADIUS);
+      if (!touchingWall(nearby, slideX, slideY)) {
+        actor.x = slideX;
+        actor.y = slideY;
+        continue;
+      }
+    }
+
+    if (!touchingWall(nearby, x, actor.y)) actor.x = x;
+    if (!touchingWall(nearby, actor.x, y)) actor.y = y;
+  }
 }
 
 function moveGhost(actor, input, speed, turnSpeed, dt, map, dashEnabled, world) {
@@ -181,6 +200,10 @@ function grabTarget(map, world, hunters, ghost) {
         !canSee(map, ghost, hunter)) return closest;
     return !closest || distance(ghost, hunter) < distance(ghost, closest) ? hunter : closest;
   }, null);
+}
+
+function mayGrab(ghost) {
+  return ghost.health > 0 && !ghost.lit && !ghost.revealed && ghost.dashTime === 0 && ghost.cooldown === 0;
 }
 
 export function practiceGhostInput(round) {
@@ -223,12 +246,19 @@ export function tickRound(round, map, hunterInputs, ghostInputs, dt, random = Ma
     const speed = ghost.revealed ? movement.ghostLitSpeed : movement.ghostSpeed;
     moveGhost(ghost, input, speed, movement.ghostTurn, dt, map, round.dashMode !== 'off', world);
     ghost.cooldown = Math.max(0, ghost.cooldown - dt);
-    const beams = round.hunters.filter(hunter => inBeam(map, world, hunter, ghost)).length;
-    ghost.exposure = beams ? 0.2 : Math.max(0, ghost.exposure - dt);
+    let beams = 0;
+    for (const hunter of round.hunters) {
+      if (inBeam(map, world, hunter, ghost)) beams++;
+    }
+    ghost.lit = beams > 0;
+    ghost.exposure = ghost.lit ? 0.2 : Math.max(0, ghost.exposure - dt);
     ghost.revealed = ghost.exposure > 0;
     ghost.health = Math.max(0, ghost.health - 33 * beams * dt);
-    if (ghost.health <= 0 || ghost.revealed || ghost.dashTime > 0 || !input.action || ghost.cooldown > 0) continue;
+  }
 
+  // Resolve attacks after both ghosts have been checked against the same active beams.
+  for (const ghost of round.ghosts) {
+    if (!mayGrab(ghost) || !ghostInputs[ghost.id].action) continue;
     const target = grabTarget(map, world, round.hunters, ghost);
     if (target) {
       target.down = true;
@@ -303,12 +333,12 @@ export function roundView(round, role) {
     })),
     ghosts: round.ghosts.filter(ghost => !isHost || ghost.health === 0 || flash > 0 || ghost.revealed || ghost.dashTime > 0)
       .map(ghost => {
-        const { id, x, y, angle, health, revealed, cooldown, dashTime, dashAngle, dashCooldown } = ghost;
-        if (health === 0) return { id, x, y, angle, down: true };
+        const { id, x, y, angle, health, maxHealth, lit, revealed, cooldown, dashTime, dashAngle, dashCooldown } = ghost;
+        if (health === 0) return { id, x, y, angle, down: true, ...(!isHost && { health, maxHealth }) };
         return {
           id, x, y, angle, revealed, dashing: dashTime > 0, dashAngle,
-          ...(!isHost && { health, cooldown, dashCooldown,
-            canGrab: !revealed && cooldown === 0 && dashTime === 0 && Boolean(grabTarget(map, world, round.hunters, ghost)),
+          ...(!isHost && { health, maxHealth, lit, cooldown, dashCooldown,
+            canGrab: mayGrab(ghost) && Boolean(grabTarget(map, world, round.hunters, ghost)),
           }),
         };
       }),

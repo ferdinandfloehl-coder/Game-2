@@ -99,12 +99,12 @@ test('A defeated ghost stays visible and immobile while the other ghost can keep
   tickRound(round, open, inputs, [emptyInput(), emptyInput()], step);
   const fallen = { id: 0, x: 10, y: 11, angle: 0, down: true };
   assert.deepEqual(roundView(round, 'host').ghosts, [fallen]);
-  assert.deepEqual(roundView(round, 'ghost').ghosts[0], fallen);
+  assert.deepEqual(roundView(round, 'ghost').ghosts[0], { ...fallen, health: 0, maxHealth: 75 });
 
   const forward = { ...emptyInput(), x: 1, action: true, dash: true };
   for (let frame = 0; frame < 70; frame++) tickRound(round, open, inputs, [forward, forward], step);
   assert.equal(round.ghosts[0].health, 0);
-  assert.deepEqual(roundView(round, 'ghost').ghosts[0], fallen);
+  assert.deepEqual(roundView(round, 'ghost').ghosts[0], { ...fallen, health: 0, maxHealth: 75 });
   assert.ok(round.ghosts[1].x > 24);
   assert.equal(round.winner, null);
 });
@@ -207,6 +207,18 @@ test('Ghost sprint accelerates once, respects collisions and cannot fire during 
   tickRound(round, wall, noHunters(), input, step);
   assert.equal(ghost.dashTime, 0);
   assert.equal(roundView(round, 'host').ghosts.length, 0);
+});
+
+test('A ghost slides around an outside wall corner without entering the wall', () => {
+  const map = loadMap({ width: 32, height: 20, walls: [{ x: 10, y: 6, w: 1, h: 8 }] });
+  const round = createRound(map, 1);
+  const [ghost] = round.ghosts;
+  Object.assign(ghost, { x: 9.72, y: 5.72 });
+  for (let frame = 0; frame < 16; frame++) {
+    tickRound(round, map, noHunters(), [{ ...emptyInput(), x: .97, y: .23 }], step);
+    assert.ok(canStand(map, ghost.x, ghost.y));
+  }
+  assert.ok(ghost.x > 10.5 && ghost.y <= 5.61);
 });
 
 test('Dash is available only to ghosts and makes them visible while sprinting', () => {
@@ -315,6 +327,26 @@ test('The ghost gets a grab cue only in valid reach and cooldown uses room setti
   assert.equal(round.hunters[0].down, true);
   assert.equal(round.ghosts[0].cooldown, 4);
   assert.equal(roundView(round, 'ghost').ghosts[0].canGrab, false);
+});
+
+test('Illumination disables grabbing even if the other ghost takes down the light source that tick', () => {
+  const round = createRound(open, 2);
+  Object.assign(round.hunters[0], { x: 8, y: 10, angle: 0, protection: 0 });
+  Object.assign(round.hunters[1], { x: 9.9, y: 10.2, protection: 0 });
+  Object.assign(round.ghosts[0], { x: 7, y: 10 });
+  Object.assign(round.ghosts[1], { x: 9, y: 10 });
+  const inputs = noHunters();
+  inputs[0].action = true;
+  tickRound(round, open, inputs, [{ ...emptyInput(), action: true }, { ...emptyInput(), action: true }], step);
+
+  assert.equal(round.hunters[0].down, true);
+  assert.equal(round.hunters[1].down, false);
+  const ghost = roundView(round, 'ghost').ghosts[1];
+  assert.equal(ghost.lit, true);
+  assert.equal(ghost.canGrab, false);
+  assert.equal(ghost.maxHealth, 75);
+  assert.ok(ghost.health < ghost.maxHealth);
+  assert.equal(roundView(round, 'host').ghosts[1].health, undefined);
 });
 
 

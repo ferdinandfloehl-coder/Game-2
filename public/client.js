@@ -81,7 +81,9 @@ function notice(text) {
 }
 
 function send(message) {
-  if (socket?.readyState === WebSocket.OPEN && socket.bufferedAmount < 16_000) socket.send(JSON.stringify(message));
+  if (socket?.readyState !== WebSocket.OPEN || socket.bufferedAmount >= 16_000) return false;
+  socket.send(JSON.stringify(message));
+  return true;
 }
 
 function resetGame() {
@@ -252,8 +254,7 @@ function publishInput(refresh = false) {
   const data = inputs.map(({ x, y, action }) => ({ x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, action }));
   const serialized = JSON.stringify(data);
   if (!refresh && serialized === lastInput) return;
-  lastInput = serialized;
-  send({ type: 'input', inputs: data });
+  if (send({ type: 'input', inputs: data })) lastInput = serialized;
 }
 
 function renderRoom() {
@@ -301,9 +302,10 @@ function renderState(state) {
   if (!board) return;
   diagnostics.snapshot();
   board.push(state);
-  controls.update({ ...state, ghostCount: room.ghostCount });
+  controls.update(state);
   const seconds = Math.ceil(state.remaining);
-  $('clock').textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  const clock = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  if ($('clock').textContent !== clock) $('clock').textContent = clock;
   if (state.winner) {
     const title = state.winner === 'hunters' ? 'Jägerteam gewinnt' : 'Geister gewinnen';
     const reason = state.winner === 'ghosts' ? 'Alle vier Jäger wurden erwischt.'

@@ -259,8 +259,12 @@ export async function makeServer({ map } = {}) {
   function sendState(room) {
     if (!room.round) return;
     send(room.host.socket, { type: 'state', state: roundView(room.round, 'host') });
-    const ghostMessage = { type: 'state', state: roundView(room.round, 'ghost') };
-    for (const slot of room.ghosts) send(slot?.socket, ghostMessage);
+    let ghostMessage;
+    for (const slot of room.ghosts) {
+      if (!slot?.socket) continue;
+      ghostMessage ??= { type: 'state', state: roundView(room.round, 'ghost') };
+      send(slot.socket, ghostMessage);
+    }
   }
 
   function assign(socket, room, role, index, slot) {
