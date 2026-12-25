@@ -371,15 +371,44 @@ body.in-game main { padding: 0; }
   .game:not(.ghost-game) .inline-code { display: none; }
   .game-tools > button { font-size: .68rem; padding-inline: 5px; }
 }
+.rotate-ghost { display: none; }
+@media (orientation: portrait) {
+  .ghost-game .rotate-ghost {
+    display: block; position: absolute; z-index: 1; pointer-events: none;
+    left: 50%; top: 12px; transform: translateX(-50%);
+    padding: 3px 8px; border-radius: 6px; background: #101721e8;
+    color: #d7dce8; font-size: .73rem; white-space: nowrap;
+  }
+}
+@media (orientation: landscape) {
+  .ghost-game .arena {
+    grid-template: "move field actions" minmax(0, 1fr) "move status actions" auto /
+      clamp(84px, 14vw, 150px) minmax(0, 1fr) clamp(96px, 15vw, 152px);
+    gap: 7px 10px;
+  }
+  .ghost-game .board { grid-area: field; }
+  .ghost-game .control, .ghost-game .control-buttons { display: contents; }
+  .ghost-game .control-status {
+    grid-area: status; min-width: 0; display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(62px, .7fr); gap: 1px 9px;
+    padding: 4px 8px; border: 1px solid #293547; border-radius: 9px; background: #151a25;
+  }
+  .ghost-game .control-status .meter-row { margin: 0; }
+  .ghost-game .range-legend { grid-column: 1 / -1; margin: 0; }
+  .ghost-game .joystick {
+    grid-area: move; place-self: center; width: min(94%, 128px);
+  }
+  .ghost-game .control-actions {
+    grid-area: actions; grid-auto-flow: row; align-self: center; gap: 10px;
+  }
+  .ghost-game .control-actions :is(.action, .dash) {
+    width: 100%; min-width: 0; height: clamp(52px, 17vh, 78px);
+    font-size: .92rem; border-radius: 14px;
+  }
+  .ghost-game .control.down :is(.joystick, .control-actions) { opacity: .38; }
+}
 @media (orientation: landscape) and (max-height: 500px) {
-  .game { grid-template-rows: 36px minmax(0, 1fr); }
-  .ghost-game .arena { grid-template: minmax(0, 1fr) / minmax(0, 1fr) 165px; }
-  .ghost-game .control { align-self: center; }
-  .ghost-game .control-buttons { flex-wrap: wrap; gap: 7px; justify-content: center; }
-  .ghost-game .action { height: 44px; }
-  .ghost-game .control-actions { gap: 4px; }
-  .ghost-game .has-dash .action { width: 63px; font-size: .73rem; }
-  .ghost-game .dash { min-width: 55px; min-height: 44px; font-size: .69rem; }
+  .game { grid-template-rows: calc(36px + env(safe-area-inset-top)) minmax(0, 1fr); }
 }
 
 .game .filled-corners .control {
@@ -442,26 +471,28 @@ body.in-game main { padding: 0; }
   .control.near::before { animation: none; opacity: .85; }
 }
 
-.haptic-entry { width: 100%; justify-content: space-between; margin-bottom: 15px; }
-#haptic-count { color: var(--accent); font: 800 .85rem ui-monospace, monospace; }
-.haptic-sheet {
+.speaker-entry { width: 100%; justify-content: space-between; margin-bottom: 15px; }
+#speaker-count { color: var(--accent); font: 800 .85rem ui-monospace, monospace; }
+.speaker-sheet {
   width: min(425px, calc(100vw - 28px)); max-height: 94dvh;
   padding: 0; color: var(--text); background: #171d28; border-color: #455369;
 }
-.haptic-sheet::backdrop { background: #080b12bc; }
-.haptic-body { display: grid; gap: 10px; padding: 16px; }
-.haptic-body select {
+.speaker-sheet::backdrop { background: #080b12bc; }
+.speaker-body { display: grid; gap: 10px; padding: 16px; }
+.speaker-body select {
   min-height: 42px; padding: 6px 9px; color: var(--text); background: #131821;
   border: 1px solid #455369; border-radius: 8px;
 }
-.haptic-body p { font-size: .88rem; }
-.haptic-body img { display: block; justify-self: center; border-radius: 9px; }
-.haptic-codes { display: grid; gap: 8px; grid-template-columns: repeat(2, 1fr); text-align: center; }
-.haptic-codes span { color: var(--muted); font-size: .8rem; }
-.haptic-codes strong { display: block; color: var(--accent); font: 800 1.15rem ui-monospace, monospace; letter-spacing: .08em; }
-#haptic-status { text-align: center; color: #8de5ba; font-weight: 750; }
+.speaker-body p { font-size: .88rem; }
+.speaker-body img { display: block; justify-self: center; border-radius: 9px; }
+.speaker-codes { display: grid; gap: 8px; grid-template-columns: repeat(2, 1fr); text-align: center; }
+.speaker-codes span { color: var(--muted); font-size: .8rem; }
+.speaker-codes strong { display: block; color: var(--accent); font: 800 1.15rem ui-monospace, monospace; letter-spacing: .08em; }
+#speaker-status { text-align: center; color: #8de5ba; font-weight: 750; }
 
-.haptic-open h1 { font-size: clamp(1.65rem, 6vw, 2.45rem); }
-.haptic-open dl { display: grid; grid-template-columns: 1fr auto; gap: 7px 12px; }
-.haptic-open dt { color: var(--muted); }
-.haptic-open dd { margin: 0; color: var(--accent); font: 800 1rem ui-monospace, monospace; }
+.speaker-open h1 { font-size: clamp(1.65rem, 6vw, 2.45rem); }
+.speaker-open select {
+  min-height: 44px; padding: 8px 10px; color: var(--text); background: #131821;
+  border: 1px solid #455369; border-radius: 8px;
+}
+#speaker-actions { display: flex; flex-wrap: wrap; gap: 8px; }

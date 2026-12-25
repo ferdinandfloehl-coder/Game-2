@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0e1014">
+  <title>Nachtwache · Tonempfänger</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/speaker.js"></script>
+</head>
+<body>
+  <main>
+    <section class="join panel speaker-open">
+      <h1>Tonempfänger</h1>
+      <p>Wähle die Box als Audioausgabe dieses Geräts und lass diese Seite während der Runde geöffnet.</p>
+      <form id="speaker-form">
+        <label for="speaker-color">Spielerfarbe</label>
+        <select id="speaker-color">
+          <option value="0">Jäger 1 · Grün</option>
+          <option value="1">Jäger 2 · Gelb</option>
+          <option value="2">Jäger 3 · Blau</option>
+          <option value="3">Jäger 4 · Rot</option>
+        </select>
+        <label for="speaker-room">Raumcode</label>
+        <input id="speaker-room" type="text" required maxlength="5" minlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <label for="speaker-pin">Koppelcode</label>
+        <input id="speaker-pin" type="text" required maxlength="6" minlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <button id="activate-speaker" class="button primary" type="submit">Ton aktivieren</button>
+      </form>
+      <p id="receiver-status" role="status">Die Codes stehen am iPad unter „Boxen verbinden“.</p>
+      <div id="speaker-actions" hidden>
+        <button id="test-speaker" class="button subtle" type="button">Testton</button>
+        <button id="close-speaker" class="button subtle" type="button">Trennen</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

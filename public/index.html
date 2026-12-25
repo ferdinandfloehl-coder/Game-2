@@ -45,8 +45,8 @@
         <button id="open-settings" class="button subtle settings-entry" type="button" aria-haspopup="dialog">
           <span><strong>Spieleinstellungen</strong><small>Runde, Tempo, Licht und Geister</small></span><span aria-hidden="true">→</span>
         </button>
-        <button id="open-haptics" class="button subtle haptic-entry" type="button" aria-haspopup="dialog">
-          <span>Vibration koppeln</span><span id="haptic-count">0/4</span>
+        <button id="open-speakers" class="button subtle speaker-entry" type="button" aria-haspopup="dialog">
+          <span>Boxen verbinden</span><span id="speaker-count">0/4</span>
         </button>
         <fieldset id="ghost-count">
           <legend>Spielmodus</legend>
@@ -70,15 +70,15 @@
         <button id="copy" class="button subtle" type="button" hidden>Link kopieren</button>
       </div>
       <div id="practice-invite" class="panel invite" hidden>
-        <h2>Mit einem iPhone testen</h2>
-        <p>Wähle unter „Vibration koppeln“ Jäger 1 · Grün. Sobald das iPhone verbunden ist, tippe auf „Test starten“.</p>
+        <h2>Warntöne testen</h2>
+        <p>Der Testgeist nähert sich Grün. Du hörst die Warnung auf dem iPad oder über die Box, die du mit Grün verbunden hast.</p>
       </div>
     </section>
 
     <section id="ghost-lobby" class="join panel" hidden>
       <h1 id="ghost-name">Geist</h1>
       <p id="ghost-room"></p>
-      <p>Du siehst alle Figuren. Halte „Greifen“ in der Nähe eines Jägers. Taschenlampen machen dich sichtbar und schwächen dich.</p>
+      <p>Du siehst alle Figuren. Halte „Packen“ in der Nähe eines Jägers. Taschenlampen machen dich sichtbar und schwächen dich.</p>
       <button id="leave" class="button subtle" type="button">Raum verlassen</button>
     </section>
 
@@ -91,6 +91,7 @@
         </div>
       </header>
       <div id="arena" class="arena">
+        <p class="rotate-ghost">Dreh dein Handy quer.</p>
         <div id="board" class="board">
           <canvas id="floor" aria-hidden="true"></canvas>
           <canvas id="canvas" aria-label="Spielfeld"></canvas>
@@ -132,27 +133,27 @@
     </form>
   </dialog>
 
-  <dialog id="haptic-pairing" class="panel haptic-sheet" aria-labelledby="haptic-title">
+  <dialog id="speaker-pairing" class="panel speaker-sheet" aria-labelledby="speaker-title">
     <header class="settings-header">
-      <h2 id="haptic-title">Vibration koppeln</h2>
-      <button id="close-haptics" class="button subtle" type="button">Schließen</button>
+      <h2 id="speaker-title">Boxen verbinden</h2>
+      <button id="close-speakers" class="button subtle" type="button">Schließen</button>
     </header>
-    <div class="haptic-body">
-      <label for="haptic-player">Spielerfarbe</label>
-      <select id="haptic-player">
+    <div class="speaker-body">
+      <label for="speaker-player">Spielerfarbe</label>
+      <select id="speaker-player">
         <option value="0">Jäger 1 · Grün</option>
         <option value="1">Jäger 2 · Gelb</option>
         <option value="2">Jäger 3 · Blau</option>
         <option value="3">Jäger 4 · Rot</option>
       </select>
-      <p>Scanne den Koppel-QR mit der Kamera des iPhones und tippe dann auf <strong>In Expo Go öffnen</strong>.</p>
-      <p>Wenn Nachtwache Haptik schon geöffnet ist, kannst du auch dort scannen oder die Codes eingeben.</p>
-      <img id="haptic-qr" width="180" height="180" alt="QR-Code zum Koppeln des iPhones" hidden>
-      <div id="haptic-codes" class="haptic-codes" hidden>
-        <span>Raumcode <strong id="haptic-code"></strong></span>
-        <span>Koppelcode <strong id="haptic-pin"></strong></span>
+      <p>Verbinde die Box mit einem Handy oder Computer. Öffne darauf den Koppel-QR im Browser und tippe auf <strong>Ton aktivieren</strong>.</p>
+      <img id="speaker-qr" width="180" height="180" alt="QR-Code für den Tonempfänger" hidden>
+      <div id="speaker-codes" class="speaker-codes" hidden>
+        <span>Raumcode <strong id="speaker-code"></strong></span>
+        <span>Koppelcode <strong id="speaker-pin"></strong></span>
       </div>
-      <p id="haptic-status" role="status"></p>
+      <a id="speaker-link" class="button subtle" target="_blank" rel="noopener" hidden>Empfangsseite öffnen</a>
+      <p id="speaker-status" role="status"></p>
     </div>
   </dialog>
 
@@ -172,18 +173,20 @@
 
   <template id="control-template">
     <article class="control">
-      <div class="control-title">
-        <span class="player-dot" aria-hidden="true"></span>
-        <strong class="player-name"></strong>
-        <span class="player-alert"></span>
+      <div class="control-status">
+        <div class="control-title">
+          <span class="player-dot" aria-hidden="true"></span>
+          <strong class="player-name"></strong>
+          <span class="player-alert"></span>
+        </div>
+        <div class="meter-row">
+          <div class="meter" role="meter" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+          <span class="meter-text">100%</span>
+        </div>
+        <p class="range-legend" hidden>
+          <span class="outer-range">Warnkreis</span><span class="inner-range">Alarmkreis</span>
+        </p>
       </div>
-      <div class="meter-row">
-        <div class="meter" role="meter" aria-valuemin="0" aria-valuemax="100"><span></span></div>
-        <span class="meter-text">100%</span>
-      </div>
-      <p class="range-legend" hidden>
-        <span class="outer-range">Warnkreis</span><span class="inner-range">Alarmkreis</span>
-      </p>
       <span class="corner-warning" aria-hidden="true" hidden></span>
       <div class="control-buttons">
         <div class="joystick" aria-hidden="true"><span class="stick-knob"></span></div>
@@ -192,7 +195,7 @@
             <span class="action-symbol" aria-hidden="true"></span><span class="action-name"></span>
             <span class="button-charge" aria-hidden="true" hidden>100%</span>
           </button>
-          <button class="dash" type="button" hidden><span class="dash-icon" aria-hidden="true">»</span><span class="dash-value">Sprint</span></button>
+          <button class="dash" type="button" hidden><span class="dash-icon" aria-hidden="true">»</span><span class="dash-value">Dash</span></button>
         </div>
       </div>
     </article>

@@ -4,7 +4,7 @@
   "pixelsPerUnit": 40,
   "collisionMask": "Waende.png",
   "controlCutouts": { "width": 6.8, "height": 5.15 },
-  "lampOffset": { "x": 0.475, "y": 0.125 },
+  "lampOffset": { "x": 0.517, "y": 0.136 },
   "spawns": {
     "hunters": [
       { "x": 23.375, "y": 9.55, "angle": 3.14 },

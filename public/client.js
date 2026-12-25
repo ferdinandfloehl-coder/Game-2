@@ -1,7 +1,7 @@
-import { assets } from './assets/config.js';
 import { createBoard } from './board.js';
 import { createControls } from './controls.js';
-import { createHapticPairing } from './haptic-pairing.js';
+import { createSpeakerPairing } from './speaker-pairing.js';
+import { createWarningAudio, localWarningLevels } from './warning-audio.js';
 import { createDiagnostics } from './diagnostics.js';
 import { DASH_MODES, DEFAULT_DASH_MODE, normalizeMovement } from './movement.js';
 import { createSettingsPanel } from './settings-panel.js';
@@ -26,12 +26,9 @@ let board;
 let controls;
 let inputs = [];
 let lastInput = '';
-let nextWarning = 0;
-let lastWarning = 0;
 let noticeTimer;
-let audioContext;
 let soundOn = false;
-const sound = assets.warningSound ? new Audio(assets.warningSound) : null;
+const warningAudio = createWarningAudio({ stereo: true });
 const movementKey = 'nachtwache:movement';
 let savedMovement;
 let savedWorld;
@@ -64,7 +61,7 @@ function show(id) {
   for (const screen of screens) $(screen).hidden = screen !== id;
   if (id !== 'host-lobby') {
     if (settingsPanel.open) settingsPanel.close();
-    hapticPairing.close();
+    speakerPairing.close();
   }
   const playing = id === 'game';
   document.body.classList.toggle('in-game', playing);
@@ -90,8 +87,7 @@ function resetGame() {
   controls = undefined;
   inputs = [];
   lastInput = '';
-  nextWarning = 0;
-  lastWarning = 0;
+  warningAudio.update([]);
 }
 
 function clearSession() {
@@ -136,8 +132,8 @@ function connect() {
     const message = JSON.parse(event.data);
     if (message.type === 'pong') {
       diagnostics.pong(message);
-    } else if (message.type === 'haptic-invite' && role === 'host') {
-      hapticPairing.invite(message);
+    } else if (message.type === 'speaker-invite' && role === 'host') {
+      speakerPairing.invite(message);
     } else if (message.type === 'joined') {
       joined = true;
       room = message.room;
@@ -162,10 +158,11 @@ function connect() {
   });
   live.addEventListener('close', event => {
     joined = false;
-    hapticPairing.roomChanged(room, false);
+    speakerPairing.roomChanged(room, false);
     diagnostics.setRound(false);
     diagnostics.networkStatus(false, { code: event.code, reason: event.reason });
     controls?.reset();
+    warningAudio.update([]);
     if (event.code === 4001) {
       clearSession();
       notice('Der Platz ist jetzt in einem anderen Tab geöffnet.');
@@ -194,7 +191,7 @@ function renderLobby() {
   resetGame();
   if (role === 'host') {
     show('host-lobby');
-    hapticPairing.roomChanged(room, joined);
+    speakerPairing.roomChanged(room, joined);
     movement = normalizeMovement(room.movement);
     world = normalizeWorldSettings(room.world);
     dashMode = room.dashMode ?? DEFAULT_DASH_MODE;
@@ -282,6 +279,7 @@ function renderRoom() {
   }
   if (room.paused) {
     controls.reset();
+    warningAudio.update([]);
     overlay('Runde pausiert', role === 'host' ? 'Warte auf die Geister-Handys.' : 'Warte auf die fehlende Verbindung.');
   } else if (room.phase !== 'finished') {
     $('round-overlay').hidden = true;
@@ -300,75 +298,31 @@ function renderState(state) {
     const reason = state.winner === 'ghosts' ? 'Alle vier Jäger wurden erwischt.'
       : (seconds === 0 ? 'Das Jägerteam hat bis zum Morgen durchgehalten.' : 'Alle Geister wurden vertrieben.');
     overlay(title, reason, role === 'host');
-  } else if (role === 'host' && !room.paused) {
-    const nearby = state.hunters.reduce((closest, hunter) =>
-      hunter.warning > (closest?.warning ?? 0) ? hunter : closest, null);
-    if (!nearby) {
-      nextWarning = 0;
-      lastWarning = 0;
-    } else if (nearby.warning > lastWarning || performance.now() > nextWarning) {
-      playWarning(nearby.id, nearby.warning);
-      lastWarning = nearby.warning;
-      nextWarning = performance.now() + (lastWarning === 2 ? 520 : 1200);
-    }
+  }
+  if (role === 'host') {
+    warningAudio.update(state.winner || room.paused || document.hidden
+      ? [] : localWarningLevels(state.hunters, room.speakers));
   }
 }
 
-async function setAudio(on, silent = false) {
+async function setAudio(on) {
   soundOn = on;
-  if (on && !sound) {
+  if (on) {
     try {
-      audioContext ??= new AudioContext();
-      await audioContext.resume();
+      await warningAudio.enable();
     } catch {
       soundOn = false;
+      warningAudio.disable();
+      notice('Der iPad-Ton konnte nicht gestartet werden.');
     }
-  } else if (on && sound) {
-    try {
-      sound.muted = silent;
-      await sound.play();
-      sound.pause();
-      sound.currentTime = 0;
-    } catch {
-      soundOn = false;
-    } finally {
-      sound.muted = false;
-    }
+  } else {
+    warningAudio.disable();
   }
   $('sound').textContent = soundOn ? 'Ton aus' : 'Ton aktivieren';
   $('sound').setAttribute('aria-pressed', String(soundOn));
 }
 
-function playWarning(player, warning) {
-  if (!soundOn) return;
-  if (sound) {
-    sound.currentTime = 0;
-    sound.volume = warning === 2 ? 1 : .55;
-    sound.play().catch(() => {});
-    return;
-  }
-  if (audioContext?.state !== 'running') return;
-  const time = audioContext.currentTime;
-  const pan = audioContext.createStereoPanner();
-  pan.pan.value = player % 2 === 0 ? -0.65 : 0.65;
-  pan.connect(audioContext.destination);
-  for (const offset of [0, .12]) {
-    const tone = audioContext.createOscillator();
-    const volume = audioContext.createGain();
-    tone.type = 'sine';
-    const pitch = offset ? 420 : 330;
-    tone.frequency.setValueAtTime(warning === 2 ? pitch * 1.15 : pitch, time + offset);
-    volume.gain.setValueAtTime(0.001, time + offset);
-    volume.gain.exponentialRampToValueAtTime(warning === 2 ? .18 : .08, time + offset + .018);
-    volume.gain.exponentialRampToValueAtTime(.001, time + offset + .10);
-    tone.connect(volume).connect(pan);
-    tone.start(time + offset);
-    tone.stop(time + offset + .11);
-    if (offset) tone.onended = () => pan.disconnect();
-  }
-}
-
-const hapticPairing = createHapticPairing(send);
+const speakerPairing = createSpeakerPairing(send);
 const settingsPanel = createSettingsPanel(
   () => ({ movement, world, dashMode }),
   settings => {
@@ -391,7 +345,7 @@ $('sound').hidden = role !== 'host';
 $('sound').setAttribute('aria-pressed', 'false');
 $('sound').addEventListener('click', () => setAudio(!soundOn));
 $('create').addEventListener('click', () => {
-  setAudio(true, true);
+  setAudio(true);
   send({ type: 'create', movement, world, dashMode });
 });
 $('join-form').addEventListener('submit', event => {
@@ -400,7 +354,7 @@ $('join-form').addEventListener('submit', event => {
 });
 $('ghost-count').addEventListener('change', event => send({ type: 'setup', count: Number(event.target.value) }));
 $('start').addEventListener('click', () => {
-  if (soundOn && audioContext?.state === 'suspended') audioContext.resume().catch(() => {});
+  if (soundOn) void setAudio(true);
   send({ type: 'start' });
 });
 for (const button of ['to-lobby', 'result-button']) {
@@ -422,7 +376,10 @@ $('copy').addEventListener('click', async () => {
 $('qr').addEventListener('error', () => { $('qr').hidden = true; });
 $('qr').addEventListener('load', () => { $('qr').hidden = false; });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) controls?.reset();
+  if (document.hidden) {
+    controls?.reset();
+    warningAudio.update([]);
+  }
 });
 setInterval(() => publishInput(), 30);
 setInterval(() => publishInput(true), 220);

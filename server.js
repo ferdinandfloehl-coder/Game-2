@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { WebSocket, WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
-import { companionPreview } from './companion-preview.js';
 import { DASH_MODES, DEFAULT_DASH_MODE, normalizeMovement } from './public/movement.js';
 import { normalizeWorldSettings } from './public/world-settings.js';
 import { loadGameMap } from './map-loader.js';
@@ -15,13 +14,14 @@ const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const ROOM_TIMEOUT = 30 * 60_000;
 const MAX_ROOMS = 512;
 const INPUT_TIMEOUT = 700;
-const HAPTIC_HEARTBEAT = 1200;
+const SPEAKER_HEARTBEAT = 1200;
 
 const files = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/geist', ['index.html', 'text/html; charset=utf-8']],
-  ['/haptik-koppeln', ['haptic-open.html', 'text/html; charset=utf-8']],
-  ['/haptic-open.js', ['haptic-open.js', 'text/javascript; charset=utf-8']],
+  ['/box', ['speaker.html', 'text/html; charset=utf-8']],
+  ['/speaker.js', ['speaker.js', 'text/javascript; charset=utf-8']],
+  ['/warning-audio.js', ['warning-audio.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/client.js', ['client.js', 'text/javascript; charset=utf-8']],
   ['/controls.js', ['controls.js', 'text/javascript; charset=utf-8']],
@@ -30,7 +30,7 @@ const files = new Map([
   ['/movement.js', ['movement.js', 'text/javascript; charset=utf-8']],
   ['/world-settings.js', ['world-settings.js', 'text/javascript; charset=utf-8']],
   ['/settings-panel.js', ['settings-panel.js', 'text/javascript; charset=utf-8']],
-  ['/haptic-pairing.js', ['haptic-pairing.js', 'text/javascript; charset=utf-8']],
+  ['/speaker-pairing.js', ['speaker-pairing.js', 'text/javascript; charset=utf-8']],
   ['/diagnostics.js', ['diagnostics.js', 'text/javascript; charset=utf-8']],
   ['/assets/config.js', ['assets/config.js', 'text/javascript; charset=utf-8']],
 ]);
@@ -53,10 +53,6 @@ export async function makeServer({ map } = {}) {
   map ??= await loadGameMap();
   createRound(map, 2);
   const rooms = new Map();
-  const serveCompanion = await companionPreview(({ code, player, ticket }) => {
-    const slot = rooms.get(code)?.haptics[player];
-    return slot && slot.ticket === ticket ? { code, player, ticket } : undefined;
-  });
   const server = createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'same-origin');
@@ -71,8 +67,6 @@ export async function makeServer({ map } = {}) {
       res.writeHead(405, { Allow: 'GET, HEAD' }).end();
       return;
     }
-
-    if (serveCompanion?.(req, res, url)) return;
 
     if (url.pathname === '/invite.png') {
       try {
@@ -124,7 +118,7 @@ export async function makeServer({ map } = {}) {
       world: room.world,
       dashMode: room.dashMode,
       ghosts: room.ghosts.map(slot => Boolean(slot?.socket)),
-      haptics: room.haptics.map(slot => Boolean(slot.socket)),
+      speakers: room.speakers.map(slot => Boolean(slot.socket)),
       host: Boolean(room.host.socket),
       phase: room.round ? (room.round.winner ? 'finished' : 'playing') : 'lobby',
       paused: Boolean(room.round && !ready(room) && !room.round.winner),
@@ -144,32 +138,31 @@ export async function makeServer({ map } = {}) {
     const message = { type: 'room', room: roomInfo(room) };
     send(room.host.socket, message);
     for (const slot of room.ghosts) send(slot?.socket, message);
-    sendHapticStates(room, performance.now());
+    sendSpeakerStates(room, performance.now());
   }
 
-  function sendHapticStates(room, now) {
-    if (!room.haptics.some(slot => slot.socket)) return;
+  function sendSpeakerStates(room, now) {
+    if (!room.speakers.some(slot => slot.socket)) return;
     const phase = !room.round ? 'lobby' : room.round.winner ? 'finished' : ready(room) ? 'playing' : 'paused';
-    room.haptics.forEach((slot, index) => {
+    room.speakers.forEach((slot, index) => {
       if (!slot.socket) return;
       const level = phase === 'playing' ? room.round.hunters[index].warning : 0;
       const key = phase + ':' + level;
-      if (slot.lastKey === key && now - slot.lastSent < HAPTIC_HEARTBEAT) return;
-      if (send(slot.socket, { type: 'haptic-state', phase, level })) {
+      if (slot.lastKey === key && now - slot.lastSent < SPEAKER_HEARTBEAT) return;
+      if (send(slot.socket, { type: 'speaker-state', phase, level })) {
         slot.lastKey = key;
         slot.lastSent = now;
       }
     });
   }
 
-  function pairHaptics(socket, message) {
+  function pairSpeaker(socket, message) {
     const code = typeof message.code === 'string' ? message.code.trim().toUpperCase() : '';
     const player = message.player;
     const room = rooms.get(code);
-    const slot = Number.isInteger(player) ? room?.haptics[player] : null;
+    const slot = Number.isInteger(player) ? room?.speakers[player] : null;
     const validPin = typeof message.pin === 'string' && slot?.pin === message.pin.trim().toUpperCase();
-    const validTicket = typeof message.ticket === 'string' && slot?.ticket === message.ticket;
-    if (!validPin && !validTicket) {
+    if (!validPin) {
       socket.failedPairings = (socket.failedPairings ?? 0) + 1;
       reject(socket, 'Raum, Farbe oder Koppelcode stimmt nicht. Prüfe die Angaben auf dem iPad.');
       if (socket.failedPairings >= 3) socket.close(1008, 'Kopplung fehlgeschlagen');
@@ -179,31 +172,31 @@ export async function makeServer({ map } = {}) {
     const previous = slot.socket;
     slot.socket = socket;
     slot.lastKey = null;
-    socket.session = { room, role: 'haptics', slot };
+    socket.session = { room, role: 'speaker', slot };
     if (previous) {
-      send(previous, { type: 'haptic-replaced' });
+      send(previous, { type: 'speaker-replaced' });
       previous.close(4001, 'Verbindung ersetzt');
     }
-    send(socket, { type: 'haptic-joined', player, code });
+    send(socket, { type: 'speaker-joined', player, code });
     announce(room);
   }
 
-  async function sendHapticInvite(socket, room, message) {
+  async function sendSpeakerInvite(socket, room, message) {
     const player = message.player;
-    if (!Number.isInteger(player) || !room.haptics[player]) return;
+    if (!Number.isInteger(player) || !room.speakers[player]) return;
     try {
       if (typeof message.origin !== 'string' || message.origin.length > 180) throw new Error();
       const origin = new URL(message.origin);
       if (!['http:', 'https:'].includes(origin.protocol) || origin.origin !== message.origin) throw new Error();
-      const slot = room.haptics[player];
+      const slot = room.speakers[player];
       if (slot.invite?.origin !== origin.origin) {
-        const link = new URL('/haptik-koppeln', origin);
-        link.hash = new URLSearchParams({ code: room.code, player, pin: slot.pin, ticket: slot.ticket });
-        slot.invite = { origin: origin.origin,
+        const link = new URL('/box', origin);
+        link.hash = new URLSearchParams({ code: room.code, player, pin: slot.pin });
+        slot.invite = { origin: origin.origin, url: link.href,
           image: QRCode.toDataURL(link.href, { width: 340, margin: 3, errorCorrectionLevel: 'M' }) };
       }
       const image = await slot.invite.image;
-      if (room.host.socket === socket) send(socket, { type: 'haptic-invite', player, code: room.code, pin: slot.pin, image });
+      if (room.host.socket === socket) send(socket, { type: 'speaker-invite', player, code: room.code, pin: slot.pin, image, url: slot.invite.url });
     } catch {
       reject(socket, 'Der QR-Code konnte gerade nicht angezeigt werden. Versuch es erneut.');
     }
@@ -245,8 +238,8 @@ export async function makeServer({ map } = {}) {
       } while (rooms.has(code));
       const room = {
         code, host: clientSlot(), ghosts: [null], ghostCount: 1, round: null,
-        haptics: Array.from({ length: HUNTER_COUNT }, () => ({
-          pin: makeCode(6), ticket: randomBytes(15).toString('base64url'), socket: null, lastKey: null, lastSent: 0,
+        speakers: Array.from({ length: HUNTER_COUNT }, () => ({
+          pin: makeCode(6), socket: null, lastKey: null, lastSent: 0,
         })),
         movement: normalizeMovement(message.movement),
         world: normalizeWorldSettings(message.world),
@@ -255,8 +248,8 @@ export async function makeServer({ map } = {}) {
       };
       rooms.set(code, room);
       assign(socket, room, 'host', null, room.host);
-    } else if (message.type === 'pair-haptics') {
-      pairHaptics(socket, message);
+    } else if (message.type === 'pair-speaker') {
+      pairSpeaker(socket, message);
     } else if (message.type === 'join') {
       const code = typeof message.code === 'string' ? message.code.trim().toUpperCase() : '';
       const room = rooms.get(code);
@@ -304,7 +297,7 @@ export async function makeServer({ map } = {}) {
       }
       if (!socket.session) return connect(socket, message);
       const { room, role, slot } = socket.session;
-      if (slot.socket !== socket || role === 'haptics') return;
+      if (slot.socket !== socket || role === 'speaker') return;
       if (message.type === 'input' && Array.isArray(message.inputs)) {
         const count = role === 'host' ? HUNTER_COUNT : 1;
         slot.inputs = Array.from({ length: count }, (_, index) => sanitizeInput(message.inputs[index]));
@@ -317,8 +310,8 @@ export async function makeServer({ map } = {}) {
       }
       if (role !== 'host') return;
 
-      if (message.type === 'haptic-invite') {
-        void sendHapticInvite(socket, room, message);
+      if (message.type === 'speaker-invite') {
+        void sendSpeakerInvite(socket, room, message);
       } else if (message.type === 'setup' && (!room.round || room.round.winner) && [0, 1, 2].includes(message.count)) {
         const removed = room.ghosts[1];
         if (message.count === 1 && removed?.socket) {
@@ -362,7 +355,7 @@ export async function makeServer({ map } = {}) {
       const { room, role, slot } = socket.session;
       if (slot.socket !== socket) return;
       slot.socket = null;
-      if (role !== 'haptics') {
+      if (role !== 'speaker') {
         for (const player of [room.host, ...room.ghosts.filter(Boolean)]) {
           player.inputs = [];
           player.dashRequested = false;
@@ -413,7 +406,7 @@ export async function makeServer({ map } = {}) {
     if (now - broadcastTime >= 48) {
       for (const room of rooms.values()) {
         if (room.round && !room.round.winner && ready(room)) sendState(room);
-        sendHapticStates(room, now);
+        sendSpeakerStates(room, now);
       }
       broadcastTime = now;
       updateCount++;
@@ -447,7 +440,7 @@ export async function makeServer({ map } = {}) {
       if (room.host.socket || room.ghosts.some(slot => slot?.socket)) room.lastActive = Date.now();
       else if (Date.now() - room.lastActive > ROOM_TIMEOUT) {
         rooms.delete(code);
-        for (const slot of room.haptics) slot.socket?.close(4004, 'Raum abgelaufen');
+        for (const slot of room.speakers) slot.socket?.close(4004, 'Raum abgelaufen');
       }
     }
   }, 5000);

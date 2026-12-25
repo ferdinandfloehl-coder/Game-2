@@ -40,7 +40,7 @@ export function createControls(container, template, role, index, changed, { dash
   const players = colors.map((color, id) => {
     const panel = template.content.firstElementChild.cloneNode(true);
     const name = isHost ? 'Jäger ' + (id + 1) : 'Geist ' + (index + 1);
-    const actionName = isHost ? 'Licht' : 'Greifen';
+    const actionName = isHost ? 'Licht' : 'Packen';
     panel.style.setProperty('--control', color);
     panel.querySelector('.player-name').textContent = name;
     const actionLabel = panel.querySelector('.action-name');
@@ -49,8 +49,7 @@ export function createControls(container, template, role, index, changed, { dash
     const buttonCharge = panel.querySelector('.button-charge');
     buttonCharge.hidden = !isHost;
     if (isHost) {
-      panel.querySelector('.control-title').classList.add('visually-hidden');
-      panel.querySelector('.meter-row').classList.add('visually-hidden');
+      panel.querySelector('.control-status').classList.add('visually-hidden');
     }
     panel.querySelector('.range-legend').hidden = isHost;
     const cornerWarning = panel.querySelector('.corner-warning');
@@ -58,14 +57,14 @@ export function createControls(container, template, role, index, changed, { dash
     const stick = panel.querySelector('.joystick');
     const knob = stick.firstElementChild;
     const action = panel.querySelector('.action');
-    action.setAttribute('aria-label', name + ' · ' + (isHost ? 'Taschenlampe halten' : 'Greifen'));
+    action.setAttribute('aria-label', name + ' · ' + (isHost ? 'Taschenlampe halten' : 'Packen'));
     const dashButton = panel.querySelector('.dash');
     const dash = dashEnabled ? dashButton : null;
     const dashValue = dash?.querySelector('.dash-value');
     if (dash) {
       dash.hidden = false;
       panel.classList.add('has-dash');
-      dash.setAttribute('aria-label', name + ' · Sprint');
+      dash.setAttribute('aria-label', name + ' · Dash');
       dash.setAttribute('aria-keyshortcuts', 'Shift');
     } else {
       dashButton.remove();
@@ -217,7 +216,7 @@ export function createControls(container, template, role, index, changed, { dash
         if (player.dash) {
           const wait = actor?.dashCooldown ?? 0;
           const ready = Boolean(actor && !actor.down && wait === 0);
-          const text = wait > 0 ? (Math.ceil(wait * 10) / 10).toFixed(1).replace('.', ',') + ' s' : 'Sprint';
+          const text = wait > 0 ? (Math.ceil(wait * 10) / 10).toFixed(1).replace('.', ',') + ' s' : 'Dash';
           if (player.dashValue.textContent !== text) player.dashValue.textContent = text;
           if (player.dash.getAttribute('aria-disabled') !== String(!ready)) player.dash.setAttribute('aria-disabled', String(!ready));
           player.dash.classList.toggle('active', Boolean(actor?.dashing));

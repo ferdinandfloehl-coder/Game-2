@@ -19,28 +19,28 @@ npm start
 
 Am iPad im Querformat `http://<LAN-IP-des-Computers>:3000` öffnen und einen Raum erstellen. In der Lobby ein oder zwei Geister auswählen. Die Handys treten über den QR-Code oder unter `/geist` mit dem Raumcode bei. Alle Geräte verwenden denselben Server. Bei einer unterbrochenen Verbindung pausiert die Runde, bis die fehlenden Geräte wieder verbunden sind.
 
-Die Jäger bewegen sich mit ihren farbigen Joysticks. Die Lichttaste leuchtet, solange sie gehalten wird und der Akku reicht. Nahe Geister lösen ein Blinksignal an der betreffenden Armatur und einen Warnton am iPad aus. Aufgesammelte Batterien laden 45 Prozentpunkte nach. Wer einen ausgeschalteten Jäger etwa eine Sekunde anleuchtet, hilft ihm wieder auf.
+Die Jäger bewegen sich mit ihren farbigen Joysticks. Die Lichttaste leuchtet, solange sie gehalten wird und der Akku reicht. Nahe Geister lösen ein Blinksignal und den Warnton der jeweiligen Spielerfarbe aus. Aufgesammelte Batterien laden 45 Prozentpunkte nach. Wer einen ausgeschalteten Jäger etwa eine Sekunde anleuchtet, hilft ihm wieder auf.
 
-Ein Geist sieht das ganze Feld, bleibt für Jäger im Dunkeln verborgen und kann Jäger aus kurzer Distanz mit „Greifen“ ausschalten. Licht macht Geister sichtbar, verlangsamt sie und schwächt sie. Die Jäger gewinnen, wenn sie alle Geister vertreiben oder bis zum Rundenende durchhalten. Die Geister gewinnen, wenn alle Jäger ausgeschaltet sind.
+Auf dem Geister-Handy im Querformat liegt der Joystick links, die Karte in der Mitte und **Packen** und **Dash** rechts. Ein Geist sieht das ganze Feld, bleibt für Jäger im Dunkeln verborgen und kann Jäger aus kurzer Distanz packen. Licht macht Geister sichtbar, verlangsamt sie und schwächt sie. Die Jäger gewinnen, wenn sie alle Geister vertreiben oder bis zum Rundenende durchhalten. Die Geister gewinnen, wenn alle Jäger ausgeschaltet sind.
 
-## Haptik am iPhone
+## Warntöne und Boxen
 
-Für einen Test mit iPad und einem einzigen iPhone **Test ohne Geister-Handy** wählen, die Haptik für Grün koppeln und **Test starten**. Ein automatischer Geist nähert sich Grün und löst beide Warnstufen aus.
+Jede Farbe hat einen eigenen Piepton. In Alarmreichweite wird er lauter und schneller wiederholt. Warnungen für mehrere Jäger können gleichzeitig ertönen. Das iPad spielt die Warnungen für alle Farben ohne verbundenen Tonempfänger.
 
+Für getrennte Bluetooth-Boxen braucht jede Box eine eigene Audioquelle, etwa ein Handy. Safari auf dem iPad kann vier Boxen nicht einzeln als Audioausgänge ansteuern.
 
-Die separate Expo-Begleit-App unter [companion](companion/) empfängt die zwei Warnstufen pro Spielerfarbe. Eine laufende Runde braucht bis zu vier Begleitgeräte nur dann, wenn ihr für alle Jäger Vibration möchtet. Die Geister treten weiterhin unter `/geist` bei.
+1. Das Empfangsgerät in den Systemeinstellungen mit der gewünschten Box verbinden.
+2. In der iPad-Lobby **Boxen verbinden** öffnen und die Spielerfarbe wählen.
+3. Den QR-Code mit dem Empfangsgerät scannen und **Ton aktivieren** antippen. Alternativ die Empfangsseite unter `/box` aufrufen und Raumcode, Farbe und Koppelcode eingeben.
+4. Mit **Testton** die Audioausgabe prüfen und die Empfangsseite während der Runde im Vordergrund lassen.
 
-1. In der Haptik-App auf dem iPhone **Kräftig** oder **Kurze Impulse** auswählen und **Warnung** und **Alarm** testen. **Kräftig** nutzt die längere Systemvibration.
-2. In der iPad-Lobby **Vibration koppeln** öffnen und die Spielerfarbe wählen.
-3. Den Koppel-QR mit der Kamera des iPhones scannen und **In Expo Go öffnen** wählen. Über die geöffnete Haptik-App kannst du den Code auch direkt scannen oder Raumcode, Farbe und Koppelcode eingeben. Sobald die Farbe verbunden ist, lass die Haptik-App während der Runde geöffnet.
-
-Öffne auf dem iPhone `/haptik-app` am Spielserver und starte die App mit Expo Go. Dieser Test benötigt kein Apple-Entwicklerkonto. Die eigene installierbare App braucht einen von Apple signierten Build. Im Projektordner `companion/` kann mit `npm ci` und `npm run verify:ios` das iOS-Bundle überprüft werden. `npm run package:preview` aktualisiert das versionsgebundene JavaScript-Paket für `/haptik-app`. In iOS kann der Stromsparmodus die Haptik unterdrücken.
+Für einen Test mit iPad und einem einzigen iPhone **Test ohne Geister-Handy** wählen, den Tonempfänger für Grün verbinden und **Test starten**. Ein automatischer Geist nähert sich Grün und löst beide Warnstufen aus.
 
 ## Tempo und Diagnose
 
 Öffne in der iPad-Lobby **Spieleinstellungen**, um Lauf- und Schwenktempo, Reichweite und Breite des Lichtkegels, Akkuverbrauch, Rundendauer, Blitzintervall und Blitzdauer sowie Geister-Sprint, Griffweite und Warnkreise einzustellen. Mit **Für die nächste Runde übernehmen** gelten die Werte für den ganzen Raum.
 
-Die Jäger sehen die gesamte Karte und ihre Batterien. Lichtkegel und Gewitterblitze machen Geister vorübergehend sichtbar. Beim Sprint wird der Geist ebenfalls kurz sichtbar. Die Lichttaste zeigt den aktuellen Akkustand. Der Geister-Bildschirm zeigt den äußeren Warnkreis gestrichelt und den inneren Alarmkreis durchgezogen. Die betroffene Armatur leuchtet am größeren Abstand sanft und blinkt am kleineren Abstand kräftig. Das iPad spielt dazu zwei unterschiedlich deutliche Tonsignale. Der Geist kann sprinten und sieht „In Griffweite“, sobald er zupacken kann.
+Die Jäger sehen die gesamte Karte und ihre Batterien. Lichtkegel und Gewitterblitze machen Geister vorübergehend sichtbar. Beim Dash wird der Geist ebenfalls kurz sichtbar. Die Lichttaste zeigt den aktuellen Akkustand. Der Geister-Bildschirm zeigt den äußeren Warnkreis gestrichelt und den inneren Alarmkreis durchgezogen. Die betroffene Armatur leuchtet am größeren Abstand sanft und blinkt am kleineren Abstand kräftig. Der Geist sieht „In Griffweite“, sobald er zupacken kann.
 
 **Diagnose** zeigt während der Runde Bildrate, Bildabstände, WebSocket-Rundlaufzeit, eingehende Spielzustände und den Servertakt. Bei Rucklern den Bericht kopieren oder als JSON laden. Er enthält Messwerte und Verbindungsereignisse der letzten Runde, aber keine Einladungslinks oder Anmeldedaten.
 
@@ -48,8 +48,8 @@ Die Jäger sehen die gesamte Karte und ihre Batterien. Lichtkegel und Gewitterbl
 
 - **Kollision.** [map.json](map.json) verwendet `Waende.png` als Pixelmaske. Weiß blockiert Bewegung und Licht. Der Außenbereich wird beim Laden gesperrt. 40 Kartenpixel entsprechen einem Spielfeld. Startpunkte und Bereiche für die iPad-Steuerungen stehen in derselben Datei. Nach einer Änderung den Server neu starten.
 - **Oberfläche.** `Map.png` und `Waende.png` liegen deckungsgleich mit 1536 × 1040 Pixeln vor. Die Pfade zur Karte, zu den Figuren und zum Lichtkegel stehen in [config.js](public/assets/config.js).
-- **Figuren.** Die 2x-Sprites werden zentriert und als 68 × 68 Kartenpixel gezeichnet. Der Lichtkegel beginnt an der Lampe und endet an der ersten Wand.
-- **Warnton.** Für einen eigenen Ton die Audiodatei in `public/assets/` ablegen und die URL als `warningSound` eintragen. Bis dahin verwendet das iPad zwei kurze Web-Audio-Töne.
+- **Figuren.** Die 2x-Sprites werden zentriert und als 74 × 74 Kartenpixel gezeichnet. Der Lichtkegel beginnt an der Lampe und endet an der ersten Wand.
+- **Warntöne.** Die WAV-Dateien liegen in `public/assets/`. Ihre Pfade stehen in `warningSounds` in der Reihenfolge Grün, Gelb, Blau und Rot.
 
 ## Tests
 
