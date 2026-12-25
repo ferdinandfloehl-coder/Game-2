@@ -8,6 +8,10 @@ Ein asymmetrisches Browserspiel für vier Jäger an einem iPad und ein oder zwei
 
 [Spielserver auf Render starten](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2Fferdinandfloehl-coder%2FGame-2). Melde dich dafür bei Render an und erstelle den Dienst im kostenlosen Tarif. Sobald er läuft, öffne seine `onrender.com`-Adresse in Safari auf dem iPad. Erstelle dort einen Raum und scanne den QR-Code mit der Kamera am iPhone. Tippe am iPad auf **Runde starten**, sobald der Geist verbunden ist.
 
+### Auf dem Home-Bildschirm speichern
+
+Öffne in Safari die Spieladresse `/` auf dem iPad oder `/geist` auf dem Geister-Handy. Wähle **Teilen → Zum Home-Bildschirm** und aktiviere **Als Web-App öffnen**, falls Safari die Option zeigt. Über das Symbol öffnet sich die jeweilige Ansicht ohne Safari-Leiste. Bei der nächsten Runde im selben Raum bleibst du verbunden. Für einen neuen Raum wählst du auf dem Geister-Handy **Raum wechseln** und gibst den neuen Raumcode ein.
+
 ### Im eigenen WLAN hosten
 
 Auf einem Computer im selben WLAN Node.js 20 oder neuer installieren und im Projektordner starten:
@@ -33,6 +37,8 @@ Für getrennte Bluetooth-Boxen braucht jede Box eine eigene Audioquelle, etwa ei
 2. In der iPad-Lobby **Boxen verbinden** öffnen und die Spielerfarbe wählen.
 3. Den QR-Code mit dem Empfangsgerät scannen und **Ton aktivieren** antippen. Alternativ die Empfangsseite unter `/box` aufrufen und Raumcode, Farbe und Koppelcode eingeben.
 4. Mit **Testton** die Audioausgabe prüfen und die Empfangsseite während der Runde im Vordergrund lassen.
+
+Du kannst auch den Tonempfänger unter `/box` als eigenes Symbol zum Home-Bildschirm hinzufügen. Beim Start für einen neuen Raum gibst du die aktuellen Koppeldaten ein.
 
 Für einen Test mit iPad und einem einzigen iPhone **Test ohne Geister-Handy** wählen, den Tonempfänger für Grün verbinden und **Test starten**. Ein automatischer Geist nähert sich Grün und löst beide Warnstufen aus.
 

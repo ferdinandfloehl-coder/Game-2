@@ -290,8 +290,7 @@ function drawScenery(ctx, map, shape) {
   ctx.restore();
 }
 
-function fitMap(map, area, cards) {
-  const margin = 9;
+function fitMap(map, area, cards, margin = 9) {
   const arms = arenaArms({ ...map, cornerCutouts: map.controlCutouts ?? map.cornerCutouts });
   const maximum = Math.min((area.width - 2 * margin) / map.width, (area.height - 2 * margin) / map.height);
   if (maximum <= 0 || !cards.length) return maximum;
@@ -383,7 +382,8 @@ export function createBoard(canvas, map, role, localId, { controlContainer, onFr
     };
     const controls = role === 'host' && controlContainer ? Array.from(controlContainer.children) : [];
     sizeCornerControls(area, controls);
-    const cssScale = fitMap(map, area, controls.map(control => control.getBoundingClientRect()));
+    const roomForControls = controls.map(control => control.getBoundingClientRect());
+    const cssScale = fitMap(map, area, roomForControls, role === 'ghost' ? 2 : undefined);
     if (cssScale <= 0) return;
 
     const width = Math.round(map.width * cssScale);

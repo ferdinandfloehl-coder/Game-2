@@ -16,6 +16,12 @@ const MAX_ROOMS = 512;
 const INPUT_TIMEOUT = 700;
 const SPEAKER_HEARTBEAT = 1200;
 
+const webApps = new Map([
+  ['/', 'Nachtwache'],
+  ['/geist', 'Nachtwache Geist'],
+  ['/box', 'Nachtwache Ton'],
+]);
+
 const files = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/geist', ['index.html', 'text/html; charset=utf-8']],
@@ -65,6 +71,27 @@ export async function makeServer({ map } = {}) {
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405, { Allow: 'GET, HEAD' }).end();
+      return;
+    }
+
+    const appName = webApps.get(url.pathname);
+    if (appName && url.searchParams.has('manifest')) {
+      const body = JSON.stringify({
+        id: url.pathname,
+        start_url: url.pathname,
+        scope: '/',
+        name: appName,
+        short_name: appName,
+        lang: 'de',
+        display: 'standalone',
+        background_color: '#0e1014',
+        theme_color: '#0e1014',
+        icons: [192, 512].map(size => ({
+          src: '/assets/nachtwache-' + size + '.png', sizes: size + 'x' + size, type: 'image/png',
+        })),
+      });
+      res.writeHead(200, { 'Content-Type': 'application/manifest+json', 'Cache-Control': 'no-cache' })
+        .end(req.method === 'HEAD' ? undefined : body);
       return;
     }
 

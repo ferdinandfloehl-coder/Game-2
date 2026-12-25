@@ -9,9 +9,12 @@ import { normalizeWorldSettings } from './world-settings.js';
 
 const $ = id => document.getElementById(id);
 const role = location.pathname === '/geist' ? 'ghost' : 'host';
+if (role === 'ghost') document.title = 'Nachtwache Geist';
+const installedGhost = role === 'ghost' && (navigator.standalone || matchMedia('(display-mode: standalone)').matches);
+const roomStorage = installedGhost ? localStorage : sessionStorage;
 const storageKey = 'nachtwache:' + role;
 const requestedCode = new URLSearchParams(location.search).get('code')?.trim().toUpperCase() ?? '';
-const stored = sessionStorage.getItem(storageKey);
+const stored = roomStorage.getItem(storageKey);
 let session = stored ? JSON.parse(stored) : null;
 if (role === 'ghost' && requestedCode && session?.code !== requestedCode) session = null;
 let autoJoin = role === 'ghost' && requestedCode && !session;
@@ -90,8 +93,8 @@ function resetGame() {
   warningAudio.update([]);
 }
 
-function clearSession() {
-  sessionStorage.removeItem(storageKey);
+function clearSession({ forget = true } = {}) {
+  if (forget) roomStorage.removeItem(storageKey);
   session = null;
   joined = false;
   room = undefined;
@@ -140,7 +143,8 @@ function connect() {
       map = message.map;
       localId = message.index;
       session = { code: room.code, token: message.token };
-      sessionStorage.setItem(storageKey, JSON.stringify(session));
+      roomStorage.setItem(storageKey, JSON.stringify(session));
+      if (role === 'ghost' && location.search) history.replaceState(null, '', '/geist');
       notice('');
       renderRoom();
     } else if (message.type === 'room') {
@@ -164,7 +168,7 @@ function connect() {
     controls?.reset();
     warningAudio.update([]);
     if (event.code === 4001) {
-      clearSession();
+      clearSession({ forget: !installedGhost });
       notice('Der Platz ist jetzt in einem anderen Tab geöffnet.');
     }
     connectionStatus('Verbinde erneut …', false);
@@ -263,6 +267,7 @@ function renderRoom() {
   $('game-role').textContent = role === 'host' ? 'Jägerteam' : 'Geist ' + (localId + 1);
   $('inline-code').textContent = room.code;
   $('to-lobby').hidden = role !== 'host';
+  $('leave-round').hidden = role !== 'ghost';
   if (!board) {
     const dashEnabled = role === 'ghost' && room.dashMode !== 'off';
     controls = createControls($('controls'), $('control-template'), role, localId, updateInputs, {
@@ -360,11 +365,14 @@ $('start').addEventListener('click', () => {
 for (const button of ['to-lobby', 'result-button']) {
   $(button).addEventListener('click', () => send({ type: 'lobby' }));
 }
-$('leave').addEventListener('click', () => {
+function leaveGhostRoom() {
   clearSession();
-  history.replaceState(null, '', '/geist');
+  $('code').value = '';
+  connectionStatus('Verbinde …', false);
   socket?.close();
-});
+}
+$('leave').addEventListener('click', leaveGhostRoom);
+$('leave-round').addEventListener('click', leaveGhostRoom);
 $('copy').addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText($('invite-link').href);

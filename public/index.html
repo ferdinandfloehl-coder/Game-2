@@ -4,7 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0e1014">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Nachtwache</title>
+  <link rel="manifest" href="?manifest">
+  <link rel="apple-touch-icon" href="/assets/nachtwache-192.png">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/client.js"></script>
 </head>
@@ -88,6 +91,7 @@
         <time id="clock" aria-label="Verbleibende Spielzeit">3:00</time>
         <div class="game-tools" id="game-tools">
           <button id="to-lobby" class="button subtle" type="button" hidden>Zur Lobby</button>
+          <button id="leave-round" class="button subtle" type="button" hidden>Raum wechseln</button>
         </div>
       </header>
       <div id="arena" class="arena">
