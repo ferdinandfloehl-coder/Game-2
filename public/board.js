@@ -1,6 +1,7 @@
 import { arenaArms, cornerObstacles, firstWallHit, lampOrigin, wallsInArea } from './arena-shape.js';
 import { assets } from './assets/config.js';
 import { GHOST_COLORS, HUNTER_COLORS } from './controls.js';
+import { createSnapshotPlayback } from './snapshot-playback.js';
 
 function images(sources) {
   return sources.map(url => {
@@ -364,10 +365,15 @@ export function createBoard(canvas, map, role, localId, { controlContainer, onFr
   const beamCache = [];
   const reducedFlash = matchMedia('(prefers-reduced-motion: reduce)');
   const beamAngle = world.beamWidth * Math.PI / 180;
+  const playback = createSnapshotPlayback();
+  const floorScale = Math.min(1.5, window.devicePixelRatio || 1);
+  let actorScale = Math.min(1.25, floorScale);
   let frame = 0;
-  const snapshots = [];
   let field = null;
   let rendered;
+  let lastFrameTime;
+  let paintedLastFrame = false;
+  let slowFrames = [];
   function refreshActors() { rendered = undefined; }
   for (const image of actorImages) image.addEventListener('load', refreshActors);
   const scenery = document.createElement('canvas');
@@ -413,6 +419,12 @@ export function createBoard(canvas, map, role, localId, { controlContainer, onFr
     arena.classList.toggle('filled-corners', roomy);
   }
 
+  function resizeActorCanvas() {
+    field.canvasWidth = canvas.width = Math.round(field.width * actorScale);
+    field.canvasHeight = canvas.height = Math.round(field.height * actorScale);
+    rendered = undefined;
+  }
+
   function resize() {
     const bounds = board.getBoundingClientRect();
     const area = {
@@ -427,19 +439,26 @@ export function createBoard(canvas, map, role, localId, { controlContainer, onFr
 
     const width = Math.round(map.width * cssScale);
     const height = Math.round(map.height * cssScale);
-    const ratio = Math.min(1.5, window.devicePixelRatio || 1);
-    const canvasWidth = Math.round(width * ratio);
-    const canvasHeight = Math.round(height * ratio);
+    if (field?.width === width && field?.height === height) return;
     board.style.setProperty('--field-width', width + 'px');
     board.style.setProperty('--field-height', height + 'px');
-    if (field?.canvasWidth === canvasWidth && field?.canvasHeight === canvasHeight) return;
-    field = { width, height, canvasWidth, canvasHeight };
-    canvas.width = canvasWidth;
-    canvas.height = canvasHeight;
-    floorCanvas.width = canvasWidth;
-    floorCanvas.height = canvasHeight;
+    field = { width, height };
+    resizeActorCanvas();
+    floorCanvas.width = Math.round(width * floorScale);
+    floorCanvas.height = Math.round(height * floorScale);
     paintFloor();
-    rendered = undefined;
+  }
+
+  function monitorFrameRate(now) {
+    const gap = now - (lastFrameTime ?? now);
+    lastFrameTime = now;
+    if (!field || actorScale <= 1 || !paintedLastFrame || gap < 27 || gap > 250 || document.hidden) return;
+    slowFrames = slowFrames.filter(time => now - time < 1000);
+    slowFrames.push(now);
+    if (slowFrames.length < 8) return;
+    actorScale = 1;
+    slowFrames = [];
+    resizeActorCanvas();
   }
 
   function sameActors(previous, next) {
@@ -469,20 +488,20 @@ export function createBoard(canvas, map, role, localId, { controlContainer, onFr
   function draw(now) {
     frame = requestAnimationFrame(draw);
     onFrame?.(now);
-    if (!field || !snapshots.length) return;
-    const time = now - 80;
-    while (snapshots.length > 2 && snapshots[1].time < time) snapshots.shift();
-    const earlier = snapshots[0];
-    const later = snapshots[1] ?? earlier;
-    const ratio = later === earlier ? 1 : Math.max(0, Math.min(1, (time - earlier.time) / (later.time - earlier.time)));
-    const hunters = later.state.hunters.map(hunter => interpolate(earlier.state.hunters[hunter.id], hunter, ratio));
-    const ghosts = later.state.ghosts.map(ghost => interpolate(earlier.state.ghosts.find(actor => actor.id === ghost.id), ghost, ratio));
-    const batteries = later.state.batteries;
-    const flash = (later.state.flash ?? 0) * (reducedFlash.matches ? .55 : 1);
+    monitorFrameRate(now);
+    paintedLastFrame = false;
+    const snapshot = field && playback.frame(now);
+    if (!snapshot) return;
+    const { earlier, later, ratio } = snapshot;
+    const hunters = later.hunters.map(hunter => interpolate(earlier.hunters[hunter.id], hunter, ratio));
+    const ghosts = later.ghosts.map(ghost => interpolate(earlier.ghosts.find(actor => actor.id === ghost.id), ghost, ratio));
+    const batteries = later.batteries;
+    const flash = (later.flash ?? 0) * (reducedFlash.matches ? .55 : 1);
     if (rendered && rendered.flash === flash && sameActors(rendered.hunters, hunters) && sameActors(rendered.ghosts, ghosts) &&
         rendered.batteries.length === batteries.length &&
         rendered.batteries.every((battery, index) => battery.id === batteries[index].id)) return;
 
+    paintedLastFrame = true;
     ctx.resetTransform();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(canvas.width / map.width, 0, 0, canvas.height / map.height, 0, 0);
@@ -525,9 +544,10 @@ export function createBoard(canvas, map, role, localId, { controlContainer, onFr
 
   return {
     size: () => field,
+    playbackStats: playback.stats,
+    resetPlayback: playback.reset,
     push(state) {
-      snapshots.push({ time: performance.now(), state });
-      if (snapshots.length > 8) snapshots.shift();
+      playback.push(state, performance.now());
     },
     destroy() {
       observer.disconnect();

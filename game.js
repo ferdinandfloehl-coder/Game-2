@@ -100,6 +100,7 @@ export function createRound(map, ghostCount, random = Math.random, movement, das
     flashRemaining: 0,
     nextFlash: nextFlash(world, random),
     remaining: world.roundSeconds,
+    elapsedMs: 0,
     movement: normalizeMovement(movement),
     dashMode: DASH_MODES.includes(dashMode) ? dashMode : DEFAULT_DASH_MODE,
     nextBattery: between(7, 11, random),
@@ -222,6 +223,7 @@ export function practiceGhostInput(round) {
 export function tickRound(round, map, hunterInputs, ghostInputs, dt, random = Math.random) {
   if (round.winner) return;
   const { movement, world } = round;
+  round.elapsedMs += dt * 1000;
   round.flashRemaining = Math.max(0, round.flashRemaining - dt);
   round.nextFlash -= dt;
   if (round.nextFlash <= 0) {
@@ -324,6 +326,7 @@ export function roundView(round, role) {
   const flash = round.winner ? 0 : round.flashRemaining / world.lightningDuration;
   return {
     remaining: round.remaining,
+    elapsedMs: Math.round(round.elapsedMs),
     winner: round.winner,
     flash,
     hunters: round.hunters.map(({ id, x, y, angle, charge, lit, down, rescue, warning, warningInterval }) => ({

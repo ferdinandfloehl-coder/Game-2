@@ -58,6 +58,7 @@ const diagnostics = createDiagnostics(send, () => ({
   world: room?.world,
   dashMode: room?.dashMode,
   field: board?.size(),
+  playback: board?.playbackStats(),
 }));
 
 const screens = ['landing', 'join', 'host-lobby', 'ghost-lobby', 'game'];
@@ -169,6 +170,7 @@ function connect() {
     diagnostics.setRound(false);
     diagnostics.networkStatus(false, { code: event.code, reason: event.reason });
     controls?.reset();
+    board?.resetPlayback();
     warningAudio.update([]);
     if (event.code === 4001) {
       clearSession({ forget: !installedGhost });
@@ -261,6 +263,8 @@ function renderRoom() {
   if (!joined) return;
   diagnostics.setRound(room.phase === 'playing' && !room.paused);
   if (room.phase !== lastRoomPhase || room.paused !== lastPause) {
+    if (room.phase === 'playing' && lastRoomPhase === 'finished') resetGame();
+    else if (room.paused !== lastPause) board?.resetPlayback();
     diagnostics.record('room-state', { phase: room.phase, paused: room.paused });
     lastRoomPhase = room.phase;
     lastPause = room.paused;
@@ -416,6 +420,7 @@ $('copy').addEventListener('click', async () => {
 $('qr').addEventListener('error', () => { $('qr').hidden = true; });
 $('qr').addEventListener('load', () => { $('qr').hidden = false; });
 document.addEventListener('visibilitychange', () => {
+  board?.resetPlayback();
   if (document.hidden) {
     controls?.reset();
     warningAudio.update([]);

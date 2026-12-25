@@ -15,6 +15,7 @@ const ROOM_TIMEOUT = 30 * 60_000;
 const MAX_ROOMS = 512;
 const INPUT_TIMEOUT = 700;
 const SPEAKER_HEARTBEAT = 1200;
+const STATE_BACKLOG_LIMIT = 4096;
 
 const webApps = new Map([
   ['/', 'Nachtwache'],
@@ -32,6 +33,7 @@ const files = new Map([
   ['/client.js', ['client.js', 'text/javascript; charset=utf-8']],
   ['/controls.js', ['controls.js', 'text/javascript; charset=utf-8']],
   ['/board.js', ['board.js', 'text/javascript; charset=utf-8']],
+  ['/snapshot-playback.js', ['snapshot-playback.js', 'text/javascript; charset=utf-8']],
   ['/arena-shape.js', ['arena-shape.js', 'text/javascript; charset=utf-8']],
   ['/movement.js', ['movement.js', 'text/javascript; charset=utf-8']],
   ['/world-settings.js', ['world-settings.js', 'text/javascript; charset=utf-8']],
@@ -153,8 +155,8 @@ export async function makeServer({ map } = {}) {
   });
 
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 4096 });
-  function send(socket, data) {
-    if (socket?.readyState !== WebSocket.OPEN || socket.bufferedAmount >= 64_000) return false;
+  function send(socket, data, backlogLimit = 64_000) {
+    if (socket?.readyState !== WebSocket.OPEN || socket.bufferedAmount >= backlogLimit) return false;
     socket.send(JSON.stringify(data));
     return true;
   }
@@ -258,12 +260,13 @@ export async function makeServer({ map } = {}) {
 
   function sendState(room) {
     if (!room.round) return;
-    send(room.host.socket, { type: 'state', state: roundView(room.round, 'host') });
+    const hostMessage = { type: 'state', state: roundView(room.round, 'host') };
+    send(room.host.socket, hostMessage, hostMessage.state.winner ? undefined : STATE_BACKLOG_LIMIT);
     let ghostMessage;
     for (const slot of room.ghosts) {
       if (!slot?.socket) continue;
       ghostMessage ??= { type: 'state', state: roundView(room.round, 'ghost') };
-      send(slot.socket, ghostMessage);
+      send(slot.socket, ghostMessage, ghostMessage.state.winner ? undefined : STATE_BACKLOG_LIMIT);
     }
   }
 
@@ -438,7 +441,7 @@ export async function makeServer({ map } = {}) {
   const step = 1 / 60;
   let previous = performance.now();
   let elapsed = 0;
-  let broadcastTime = 0;
+  let ticksSinceUpdate = 0;
   const simulation = setInterval(() => {
     const now = performance.now();
     const gap = now - previous;
@@ -448,6 +451,7 @@ export async function makeServer({ map } = {}) {
     previous = now;
     while (elapsed >= step) {
       tickCount++;
+      ticksSinceUpdate++;
       for (const room of rooms.values()) {
         if (!room.round || room.round.winner || !ready(room)) continue;
         const ghostInputs = room.ghostCount === 0 ? [practiceGhostInput(room.round)]
@@ -461,13 +465,15 @@ export async function makeServer({ map } = {}) {
         }
       }
       elapsed -= step;
-    }
-    if (now - broadcastTime >= 48) {
+      if (ticksSinceUpdate < 3) continue;
+      ticksSinceUpdate = 0;
+      // When catching up, publish only the last complete update cycle.
+      if (elapsed >= step * 3) continue;
+
       for (const room of rooms.values()) {
         if (room.round && !room.round.winner && ready(room)) sendState(room);
         sendSpeakerStates(room, now);
       }
-      broadcastTime = now;
       updateCount++;
     }
     const metricSpan = now - metricsStarted;
